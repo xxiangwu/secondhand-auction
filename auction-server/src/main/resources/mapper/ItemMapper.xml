@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auction.mapper.ItemMapper">
+    <!--
+        复杂多表联查（如关联 category 查分类名）、条件原子更新（如防超卖扣库存
+        UPDATE item SET stock = stock - 1, version = version + 1 WHERE id = #{id} AND stock > 0 AND status = 'ON_SALE'）
+        可写在这里，简单 CRUD 直接复用 MyBatis-Plus 的 BaseMapper。
+    -->
+</mapper>
