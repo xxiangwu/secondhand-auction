@@ -1,4 +1,4 @@
-package com.auction.service.impl;
+package com.auction.service.impl.admin;
 
 import com.auction.dto.AdminLoginDTO;
 import com.auction.entity.SysUser;

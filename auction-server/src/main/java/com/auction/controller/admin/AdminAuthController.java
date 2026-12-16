@@ -52,4 +52,13 @@ public class AdminAuthController {
 
         return Result.success(adminLoginVO);
     }
+
+    /**
+     * 管理端退出登录
+     */
+    @Operation(summary = "管理员退出登录")
+    @PostMapping("/logout")
+    public Result<String> logout() {
+        return Result.success();
+    }
 }

@@ -37,7 +37,7 @@ mybatis-plus:
 auction:
   jwt:
     # 至少 32 字节（256 位）密钥；生产或本地建议在 application-local.yml 中覆盖
-    secret: SecondhandAuctionJwtSecretKey2026MustBeAtLeast32Bytes!
+    secret: ${auction.jwt.secret}
     expire-seconds: 86400
   # 阿里云 OSS 配置（endpoint / bucket-name / access-key-id / access-key-secret）
   # 直接在 application-local.yml 的 auction.alioss 下填写即可
@@ -49,6 +49,8 @@ auction:
 
 # Knife4j / OpenAPI 3 文档：启动后访问 http://localhost:8080/doc.html
 springdoc:
+  # GET 请求用 DTO 对象接参时自动平铺成多个 Query 参数（等价于全局 @ParameterObject）
+  default-flat-param-object: true
   swagger-ui:
     path: /swagger-ui.html
     tags-sorter: alpha

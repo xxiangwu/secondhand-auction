@@ -20,9 +20,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>ID</th>
             <th>分类名称</th>
-            <th>排序 (sort)</th>
             <th>状态</th>
             <th>创建时间</th>
             <th>更新时间</th>
@@ -31,12 +29,10 @@
         </thead>
         <tbody>
           <tr v-if="!rows.length">
-            <td colspan="7" class="empty-box" style="padding: 28px;">暂无分类数据</td>
+            <td colspan="5" class="empty-box" style="padding: 28px;">暂无分类数据</td>
           </tr>
           <tr v-for="c in rows" :key="c.id">
-            <td class="mono">#{{ c.id }}</td>
             <td style="font-weight: 500;">{{ c.name }}</td>
-            <td class="mono">{{ c.sort }}</td>
             <td>
               <span :class="['tag', c.status === 1 ? 'tag-primary' : 'tag-gray']">
                 {{ c.status === 1 ? '启用' : '禁用' }}
@@ -60,8 +56,14 @@
 
     <div v-if="total > 0" class="pagination">
       <span>共 {{ total }} 条</span>
+      <select v-model.number="query.pageSize" class="select" @change="search">
+        <option :value="5">5 条/页</option>
+        <option :value="10">10 条/页</option>
+        <option :value="20">20 条/页</option>
+        <option :value="50">50 条/页</option>
+      </select>
       <button class="btn btn-sm btn-outline" :disabled="query.page <= 1" @click="query.page--; loadList()">上一页</button>
-      <span>第 {{ query.page }} 页</span>
+      <span>第 {{ query.page }} / {{ Math.ceil(total / query.pageSize) }} 页</span>
       <button class="btn btn-sm btn-outline" :disabled="query.page * query.pageSize >= total" @click="query.page++; loadList()">下一页</button>
     </div>
 

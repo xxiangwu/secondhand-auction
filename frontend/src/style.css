@@ -239,12 +239,18 @@ table.data-table tr:hover td {
 /* Pagination */
 .pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px;
   font-size: 13px;
   color: var(--text-secondary);
+}
+.pagination .select {
+  width: auto;
+  padding: 5px 10px;
+  font-size: 12px;
 }
 
 /* Tabs */

@@ -8,7 +8,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 封装分页查询结果（对齐苍穹外卖 PageResult，适配 MyBatis-Plus Page）
+ * 封装分页查询结果
  */
 @Data
 @AllArgsConstructor
