@@ -60,7 +60,9 @@
             <tr>
               <th>业务单号</th>
               <th>流水类型</th>
-              <th>变动金额</th>
+              <th>金额</th>
+              <th>可用余额变动</th>
+              <th>冻结余额变动</th>
               <th>变动后可用</th>
               <th>变动后冻结</th>
               <th>备注</th>
@@ -69,14 +71,14 @@
           </thead>
           <tbody>
             <tr v-if="!ledgers.length">
-              <td colspan="7" class="empty-box" style="padding: 26px;">暂无资金流水记录</td>
+              <td colspan="9" class="empty-box" style="padding: 26px;">暂无资金流水记录</td>
             </tr>
             <tr v-for="l in ledgers" :key="l.id">
               <td class="mono">{{ l.bizNo }}</td>
               <td><span class="tag tag-info">{{ LEDGER_TYPE_MAP[l.bizType] || l.bizType }}</span></td>
-              <td class="mono" :style="{ color: Number(l.amount) >= 0 ? '#059669' : '#dc2626', fontWeight: 700 }">
-                {{ Number(l.amount) >= 0 ? '+' : '' }}{{ formatMoney(l.amount) }}
-              </td>
+              <td class="mono">¥{{ formatMoney(l.amount) }}</td>
+              <td class="mono" :style="changeStyle(l.availableChange)">{{ formatSignedMoney(l.availableChange) }}</td>
+              <td class="mono" :style="changeStyle(l.frozenChange)">{{ formatSignedMoney(l.frozenChange) }}</td>
               <td class="mono">¥{{ formatMoney(l.availableBalanceAfter) }}</td>
               <td class="mono">¥{{ formatMoney(l.frozenBalanceAfter) }}</td>
               <td class="muted">{{ l.remark || '-' }}</td>
@@ -146,8 +148,15 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { getMyWallet, pageMyDeposits, pageWalletLedgers, rechargeWallet } from '../../api/user'
-import { DEPOSIT_STATUS_MAP, formatMoney, LEDGER_TYPE_MAP } from '../../utils/format'
+import { DEPOSIT_STATUS_MAP, formatMoney, formatSignedMoney, LEDGER_TYPE_MAP } from '../../utils/format'
 import { authState, toast } from '../../utils/store'
+
+// 余额变动：增加为绿色，减少为红色，没变化为灰色
+function changeStyle(val) {
+  const num = Number(val || 0)
+  if (num === 0) return { color: 'var(--text-muted)' }
+  return { color: num > 0 ? '#059669' : '#dc2626', fontWeight: 700 }
+}
 
 const activeTab = ref('ledgers')
 const wallet = ref(null)

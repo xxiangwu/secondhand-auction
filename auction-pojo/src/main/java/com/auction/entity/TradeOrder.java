@@ -45,7 +45,12 @@ public class TradeOrder implements Serializable {
     /** 卖家发货快递单号（选填） */
     private String trackingNo;
 
+    /** 支付截止时间（一口价下单 + 15 分钟，竞拍中标单结拍 + 24 小时） */
     private LocalDateTime payExpireTime;
+    /** 发货截止时间（支付 + 72 小时，超时未发货自动取消并全额退款） */
+    private LocalDateTime shipExpireTime;
+    /** 自动确认收货时间（发货 + 7 天） */
+    private LocalDateTime confirmExpireTime;
     private LocalDateTime payTime;
     private LocalDateTime shipTime;
     private LocalDateTime completeTime;

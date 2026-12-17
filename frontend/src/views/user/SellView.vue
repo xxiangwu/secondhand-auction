@@ -100,12 +100,15 @@
             <input v-model.number="form.bidIncrement" type="number" step="0.01" class="input" placeholder="如 50.00" />
           </div>
           <div class="form-group">
-            <label class="form-label">参拍保证金（元） <span class="req">*</span></label>
+            <label class="form-label">参拍保证金（元，不能大于起拍价） <span class="req">*</span></label>
             <input v-model.number="form.depositAmount" type="number" step="0.01" class="input" placeholder="如 200.00" />
           </div>
           <div class="form-group">
-            <label class="form-label">预计结拍时间 <span class="req">*</span></label>
-            <input v-model="form.auctionEndTimeLocal" type="datetime-local" class="input" />
+            <label class="form-label">竞拍时长 <span class="req">*</span></label>
+            <select v-model.number="form.auctionDurationMinutes" class="select">
+              <option v-for="opt in durationOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+            </select>
+            <div class="muted" style="margin-top: 4px;">审核通过后才开始计时：结拍时间 = 审核通过时间 + 竞拍时长</div>
           </div>
         </template>
 
@@ -176,6 +179,9 @@
               <td class="mono">
                 <span v-if="it.saleMode === 1">¥{{ formatMoney(it.fixedPrice) }} (库存 {{ it.stock }})</span>
                 <span v-else>起拍 ¥{{ formatMoney(it.startPrice) }} / 当前 ¥{{ formatMoney(it.currentBidPrice ?? it.startPrice) }}</span>
+                <div v-if="it.saleMode === 2" class="muted">
+                  {{ it.auctionEndTime ? `结拍 ${it.auctionEndTime}` : `时长 ${formatDuration(it.auctionDurationMinutes)}，审核通过后开始` }}
+                </div>
               </td>
               <td>
                 <span :class="['tag', ITEM_STATUS_MAP[it.status]?.cls || 'tag-gray']">
@@ -215,9 +221,9 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { closeMyItem, listPublicCategories, pageMyItems, publishItem, updateItem, uploadImage } from '../../api/user'
-import { formatDateTimeInput, formatMoney, ITEM_STATUS_MAP, SALE_MODE_MAP, toDateTimeLocal } from '../../utils/format'
+import { AUCTION_DURATION_OPTIONS, formatDuration, formatMoney, ITEM_STATUS_MAP, SALE_MODE_MAP } from '../../utils/format'
 import { authState, toast } from '../../utils/store'
 
 const activeTab = ref('publish')
@@ -237,7 +243,14 @@ const form = reactive({
   startPrice: null,
   bidIncrement: 50,
   depositAmount: 100,
-  auctionEndTimeLocal: ''
+  auctionDurationMinutes: 1440
+})
+
+// 编辑旧商品时，时长可能不在预设选项里（如升级脚本回填的值），补一个选项让下拉框能正常显示
+const durationOptions = computed(() => {
+  const current = form.auctionDurationMinutes
+  if (!current || AUCTION_DURATION_OPTIONS.some((opt) => opt.value === current)) return AUCTION_DURATION_OPTIONS
+  return [...AUCTION_DURATION_OPTIONS, { value: current, label: formatDuration(current) }]
 })
 
 const myItems = ref([])
@@ -280,13 +293,17 @@ function resetForm() {
     startPrice: null,
     bidIncrement: 50,
     depositAmount: 100,
-    auctionEndTimeLocal: ''
+    auctionDurationMinutes: 1440
   })
 }
 
 async function handleSubmit() {
   if (!form.title || !form.categoryId) {
     toast.warn('请填写商品标题并选择分类')
+    return
+  }
+  if (form.saleMode === 2 && Number(form.depositAmount) > Number(form.startPrice)) {
+    toast.warn('保证金不能大于起拍价（否则中标后尾款会是负数）')
     return
   }
   const payload = {
@@ -303,7 +320,7 @@ async function handleSubmit() {
     payload.startPrice = form.startPrice
     payload.bidIncrement = form.bidIncrement
     payload.depositAmount = form.depositAmount
-    payload.auctionEndTime = formatDateTimeInput(form.auctionEndTimeLocal)
+    payload.auctionDurationMinutes = form.auctionDurationMinutes
   }
 
   saving.value = true
@@ -355,7 +372,7 @@ function startEdit(it) {
     startPrice: it.startPrice,
     bidIncrement: it.bidIncrement,
     depositAmount: it.depositAmount,
-    auctionEndTimeLocal: toDateTimeLocal(it.auctionEndTime)
+    auctionDurationMinutes: it.auctionDurationMinutes ?? 1440
   })
   activeTab.value = 'publish'
 }

@@ -17,20 +17,22 @@ export const ORDER_STATUS_MAP = {
 }
 
 export const DEPOSIT_STATUS_MAP = {
-  FROZEN: { label: '已冻结', cls: 'tag-warning' },
-  DEDUCTED: { label: '中标抵扣', cls: 'tag-info' },
-  REFUNDED: { label: '落标已退还', cls: 'tag-primary' },
+  FROZEN: { label: '冻结中', cls: 'tag-warning' },
+  DEDUCTED: { label: '已抵扣货款', cls: 'tag-info' },
+  REFUNDED: { label: '已退还', cls: 'tag-primary' },
   FORFEITED: { label: '违约罚没', cls: 'tag-danger' }
 }
 
 export const LEDGER_TYPE_MAP = {
   RECHARGE: '模拟充值',
   FREEZE_DEPOSIT: '参拍冻结保证金',
-  UNFREEZE_REFUND: '落标退还保证金',
-  DEDUCT_DEPOSIT: '中标抵扣货款',
+  UNFREEZE_REFUND: '退还保证金',
+  DEDUCT_DEPOSIT: '保证金抵扣货款',
   PAY_ORDER: '支付货款/尾款',
   SETTLE_SELLER: '确认收货打款结算',
-  ORDER_REFUND: '订单取消退款'
+  ORDER_REFUND: '订单退款（卖家未发货）',
+  FORFEIT_DEPOSIT: '违约罚没保证金',
+  COMPENSATE_SELLER: '买家违约赔付'
 }
 
 export const SALE_MODE_MAP = {
@@ -49,17 +51,26 @@ export function formatMoney(val) {
   return Number.isNaN(num) ? String(val) : num.toFixed(2)
 }
 
-export function formatDateTimeInput(localInput) {
-  if (!localInput) return ''
-  // <input type="datetime-local"> 返回 "2026-12-16T18:30" -> 转为后端 Jackson 格式 "yyyy-MM-dd HH:mm:ss"
-  const normalized = localInput.replace('T', ' ')
-  return normalized.length === 16 ? `${normalized}:00` : normalized
+/** 带正负号的金额：+100.00 / -200.00 / 0.00 */
+export function formatSignedMoney(val) {
+  const num = Number(val || 0)
+  return `${num > 0 ? '+' : ''}${formatMoney(num)}`
 }
 
-export function toDateTimeLocal(backendTime) {
-  if (!backendTime) return ''
-  return String(backendTime).replace(' ', 'T').slice(0, 16)
+/** 竞拍时长（分钟）转成可读文字：1440 -> 1 天 */
+export function formatDuration(minutes) {
+  const m = Number(minutes)
+  if (!m) return '--'
+  if (m % 1440 === 0) return `${m / 1440} 天`
+  if (m % 60 === 0) return `${m / 60} 小时`
+  return `${m} 分钟`
 }
+
+/** 卖家可选的竞拍时长（后端校验范围 10 ~ 10080 分钟），审核通过后才开始计时 */
+export const AUCTION_DURATION_OPTIONS = [10, 30, 60, 360, 720, 1440, 4320, 10080].map((value) => ({
+  value,
+  label: value === 10 ? '10 分钟（联调测试用）' : formatDuration(value)
+}))
 
 export function formatCountdown(endTimeStr, nowMs) {
   if (!endTimeStr) return '--'

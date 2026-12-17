@@ -93,7 +93,7 @@
                   ¥{{ formatMoney(item.currentBidPrice ?? item.startPrice) }}
                 </div>
                 <div class="muted">
-                  {{ item.currentBidderId ? `领先者 ID #${item.currentBidderId}` : '暂无人出价（当前为起拍价）' }}
+                  {{ item.currentBidPrice != null ? `领先者：${item.currentBidderNickname || '匿名用户'}` : '暂无人出价（当前为起拍价）' }}
                 </div>
               </div>
               <div class="stat-col">
@@ -139,10 +139,6 @@
               </div>
             </div>
           </div>
-
-          <div v-if="item.auditRemark" class="muted" style="margin-top: 14px;">
-            审核备注：{{ item.auditRemark }}
-          </div>
         </div>
       </div>
 
@@ -170,7 +166,7 @@
               </tr>
               <tr v-for="b in bids" :key="b.id">
                 <td class="mono">#{{ b.id }}</td>
-                <td>{{ b.bidderNickname || `用户#${b.bidderId}` }}</td>
+                <td>{{ b.bidderNickname || '匿名用户' }}</td>
                 <td class="price">¥{{ formatMoney(b.bidAmount) }}</td>
                 <td>
                   <span v-if="b.triggeredExtension === 1" class="tag tag-warning">触发延时 +2分钟</span>

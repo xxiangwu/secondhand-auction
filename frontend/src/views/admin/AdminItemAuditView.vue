@@ -65,7 +65,9 @@
               <div v-if="it.saleMode === 1">一口价 ¥{{ formatMoney(it.fixedPrice) }} / 库存 {{ it.stock }}</div>
               <template v-else>
                 <div>起拍 ¥{{ formatMoney(it.startPrice) }} / 保证金 ¥{{ formatMoney(it.depositAmount) }}</div>
-                <div class="muted">结拍：{{ it.auctionEndTime || '-' }}</div>
+                <div class="muted">
+                  {{ it.auctionEndTime ? `结拍：${it.auctionEndTime}` : `时长：${formatDuration(it.auctionDurationMinutes)}（通过后开始计时）` }}
+                </div>
               </template>
             </td>
             <td>
@@ -183,7 +185,7 @@ import {
   listAdminCategories,
   pageAdminItems
 } from '../../api/admin'
-import { formatMoney, ITEM_STATUS_MAP, SALE_MODE_MAP } from '../../utils/format'
+import { formatDuration, formatMoney, ITEM_STATUS_MAP, SALE_MODE_MAP } from '../../utils/format'
 import { authState, toast } from '../../utils/store'
 
 const rows = ref([])

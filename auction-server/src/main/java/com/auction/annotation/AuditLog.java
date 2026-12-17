@@ -1,5 +1,7 @@
 package com.auction.annotation;
 
+import com.auction.enumeration.LogModule;
+
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -16,7 +18,7 @@ import java.lang.annotation.Target;
 public @interface AuditLog {
 
     /** 业务模块，如 ITEM_AUDIT / USER_ADMIN / ORDER / AUCTION */
-    String module();
+    LogModule value();
 
     /** 具体操作动作描述 */
     String action();

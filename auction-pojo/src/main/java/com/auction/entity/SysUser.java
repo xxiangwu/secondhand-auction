@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -33,11 +32,8 @@ public class SysUser implements Serializable {
     /** 角色：USER（普通用户，买/卖合一） / ADMIN（平台管理员） */
     private String role;
 
-    /** 状态：1-正常，0-禁用 */
+    /** 状态：1-正常，0-禁用（账号不做删除，封禁/注销都用禁用表示，避免与用户名、手机号唯一索引冲突） */
     private Integer status;
-
-    @TableLogic
-    private Integer deleted;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

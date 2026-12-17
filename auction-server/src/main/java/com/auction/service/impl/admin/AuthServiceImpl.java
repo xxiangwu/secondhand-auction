@@ -6,14 +6,14 @@ import com.auction.enumeration.ResultCode;
 import com.auction.enumeration.UserRole;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.SysUserMapper;
-import com.auction.service.AdminAuthService;
+import com.auction.service.AuthService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
-public class AdminAuthServiceImpl implements AdminAuthService {
+public class AuthServiceImpl implements AuthService {
     @Autowired
     private SysUserMapper sysUserMapper;
 

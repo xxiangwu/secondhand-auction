@@ -5,7 +5,7 @@ import com.auction.dto.AdminLoginDTO;
 import com.auction.entity.SysUser;
 import com.auction.enumeration.UserRole;
 import com.auction.result.Result;
-import com.auction.service.AdminAuthService;
+import com.auction.service.AuthService;
 import com.auction.utils.JwtUtil;
 import com.auction.vo.AdminLoginVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,17 +22,17 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "管理端-后台认证接口")
 @RestController
 @RequestMapping("/admin/auth")
-public class AdminAuthController {
+public class AuthController {
 
     @Autowired
-    private AdminAuthService adminAuthService;
+    private AuthService authService;
     @Autowired
     private JwtUtil jwtUtil;
 
     @Operation(summary = "管理员登录")
     @PostMapping("/login")
     public Result<AdminLoginVO> login(@RequestBody AdminLoginDTO adminLoginDTO) {
-        SysUser sysUser = adminAuthService.login(adminLoginDTO);
+        SysUser sysUser = authService.login(adminLoginDTO);
 
         LoginUser loginUser = LoginUser.builder()
                 .userId(sysUser.getId())

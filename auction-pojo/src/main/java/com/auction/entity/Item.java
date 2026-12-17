@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.annotation.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -48,7 +47,10 @@ public class Item implements Serializable {
     // 限时竞价字段
     private BigDecimal startPrice;
     private BigDecimal bidIncrement;
+    /** 参拍保证金，不能大于起拍价（保证尾款不为负） */
     private BigDecimal depositAmount;
+    /** 竞拍时长（分钟）：审核通过时 auctionEndTime = 审核通过时间 + 时长 */
+    private Integer auctionDurationMinutes;
     private BigDecimal currentBidPrice;
     private Long currentBidderId;
     private Integer bidCount;
@@ -59,9 +61,6 @@ public class Item implements Serializable {
     // 审核字段（由管理员审核）
     private Long auditorId;
     private String auditRemark;
-
-    @Version
-    private Integer version;
 
     @TableLogic
     private Integer deleted;

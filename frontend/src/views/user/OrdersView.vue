@@ -63,7 +63,7 @@
               <td class="mono">
                 <div>总价 ¥{{ formatMoney(o.totalAmount) }}</div>
                 <div v-if="Number(o.depositDeducted) > 0" class="muted">
-                  已抵保证金 ¥{{ formatMoney(o.depositDeducted) }} · 应付 ¥{{ formatMoney(o.payableAmount) }}
+                  保证金抵扣 ¥{{ formatMoney(o.depositDeducted) }} · 尾款 ¥{{ formatMoney(o.payableAmount) }}
                 </div>
               </td>
               <td>
@@ -72,6 +72,12 @@
                 </span>
                 <div v-if="o.status === 'PENDING_PAY' && o.payExpireTime" class="muted">
                   截止 {{ o.payExpireTime }}
+                </div>
+                <div v-if="o.status === 'PAID' && o.shipExpireTime" class="muted">
+                  发货截止 {{ o.shipExpireTime }}
+                </div>
+                <div v-if="o.status === 'SHIPPED' && o.confirmExpireTime" class="muted">
+                  {{ o.confirmExpireTime }} 自动确认
                 </div>
               </td>
               <td>
@@ -204,6 +210,8 @@
           <div><span class="muted">快递单号：</span>{{ detailOrder.trackingNo || '未发货' }}</div>
           <div><span class="muted">下单时间：</span>{{ detailOrder.createTime || '-' }}</div>
           <div><span class="muted">支付截止：</span>{{ detailOrder.payExpireTime || '-' }}</div>
+          <div><span class="muted">发货截止：</span>{{ detailOrder.shipExpireTime || '-' }}</div>
+          <div><span class="muted">自动确认收货：</span>{{ detailOrder.confirmExpireTime || '-' }}</div>
           <div><span class="muted">支付时间：</span>{{ detailOrder.payTime || '-' }}</div>
           <div><span class="muted">发货时间：</span>{{ detailOrder.shipTime || '-' }}</div>
           <div><span class="muted">完成时间：</span>{{ detailOrder.completeTime || '-' }}</div>

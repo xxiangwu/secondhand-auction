@@ -2,9 +2,39 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.auction.mapper.ItemMapper">
-    <!--
-        复杂多表联查（如关联 category 查分类名）、条件原子更新（如防超卖扣库存
-        UPDATE item SET stock = stock - 1, version = version + 1 WHERE id = #{id} AND stock > 0 AND status = 'ON_SALE'）
-        可写在这里，简单 CRUD 直接复用 MyBatis-Plus 的 BaseMapper。
-    -->
+
+    <!-- 管理端商品列表、详情共用的列，和 AdminItemVO 的字段一一对应（用到了下面的别名 u、c） -->
+    <sql id="adminItemColumns">
+        i.id, i.seller_id, u.nickname AS seller_nickname,
+        i.title, i.category_id, c.name AS category_name,
+        i.description, i.cover_image_url, i.sale_mode, i.status,
+        i.fixed_price, i.stock,
+        i.start_price, i.bid_increment, i.deposit_amount, i.auction_duration_minutes,
+        i.current_bid_price, i.current_bidder_id, i.bid_count,
+        i.auction_start_time, i.auction_end_time, i.extend_count,
+        i.audit_remark, i.create_time, i.update_time
+    </sql>
+
+    <select id="adminItemPage" resultType="com.auction.vo.AdminItemVO">
+        SELECT <include refid="adminItemColumns"/>
+    FROM item i
+    LEFT JOIN category c ON i.category_id = c.id
+    LEFT JOIN sys_user u ON i.seller_id = u.id
+    <where>
+        i.deleted = 0
+        <if test="adminItemPageQueryDTO.status != null and adminItemPageQueryDTO.status != ''">AND i.status = #{adminItemPageQueryDTO.status}</if>
+        <if test="adminItemPageQueryDTO.saleMode != null">AND i.sale_mode = #{adminItemPageQueryDTO.saleMode}</if>
+        <if test="adminItemPageQueryDTO.categoryId != null">AND i.category_id = #{adminItemPageQueryDTO.categoryId}</if>
+        <if test="adminItemPageQueryDTO.sellerId != null">AND i.seller_id = #{adminItemPageQueryDTO.sellerId}</if>
+        <if test="adminItemPageQueryDTO.keyword != null and adminItemPageQueryDTO.keyword != ''">AND i.title LIKE CONCAT('%', #{adminItemPageQueryDTO.keyword}, '%')</if>
+    </where>
+    ORDER BY i.create_time DESC
+ </select>
+    <select id="getAuditItem" resultType="com.auction.vo.AdminItemVO">
+        SELECT <include refid="adminItemColumns"/>
+    FROM item i
+    LEFT JOIN category c ON i.category_id = c.id
+    LEFT JOIN sys_user u ON i.seller_id = u.id
+    WHERE i.id = #{id} and i.deleted = 0
+    </select>
 </mapper>

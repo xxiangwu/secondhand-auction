@@ -222,7 +222,7 @@ code {
 </tbody></table><p><strong>Query 参数</strong></p><table><thead><tr><th>参数名称</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>page</td><td>是</td><td>1</td><td>页码，从 1 开始</td></tr>
 <tr><td>pageSize</td><td>是</td><td>10</td><td>每页条数</td></tr>
-<tr><td>bizType</td><td>否</td><td>RECHARGE</td><td>业务类型：RECHARGE / FREEZE_DEPOSIT / UNFREEZE_REFUND / DEDUCT_DEPOSIT / PAY_ORDER / SETTLE_SELLER / ORDER_REFUND</td></tr>
+<tr><td>bizType</td><td>否</td><td>RECHARGE</td><td>业务类型：RECHARGE / FREEZE_DEPOSIT / UNFREEZE_REFUND / DEDUCT_DEPOSIT / PAY_ORDER / SETTLE_SELLER / ORDER_REFUND / FORFEIT_DEPOSIT / COMPENSATE_SELLER</td></tr>
 </tbody></table><h3>返回数据</h3><table><thead><tr><th>名称</th><th>类型</th><th>是否必须</th><th>默认值</th><th>备注</th><th>其他信息</th></tr></thead><tbody>
 <tr><td><span style="padding-left:0px">code</span></td><td>integer</td><td>必须</td><td>200</td><td>状态码：200成功，其他为业务/系统错误码</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:0px">message</span></td><td>string</td><td>必须</td><td>操作成功</td><td>提示信息</td><td></td></tr>
@@ -232,7 +232,9 @@ code {
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>id</span></td><td>integer</td><td>必须</td><td></td><td>流水ID</td><td>format: int64</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bizNo</span></td><td>string</td><td>必须</td><td></td><td>关联业务单号（充值单号/订单号/保证金单号）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bizType</span></td><td>string</td><td>必须</td><td></td><td>资金业务类型</td><td></td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>amount</span></td><td>number</td><td>必须</td><td></td><td>变动金额（正数入账，负数扣减）</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>amount</span></td><td>number</td><td>必须</td><td></td><td>业务金额（始终为正数，如充值 100、冻结保证金 200）</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>availableChange</span></td><td>number</td><td>必须</td><td></td><td>本笔可用余额变动（带正负号：入账为正，扣减为负）</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>frozenChange</span></td><td>number</td><td>必须</td><td></td><td>本笔冻结余额变动（带正负号：冻结为正，解冻/扣除为负）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>availableBalanceAfter</span></td><td>number</td><td>必须</td><td></td><td>变动后可用余额快照</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>frozenBalanceAfter</span></td><td>number</td><td>必须</td><td></td><td>变动后冻结余额快照</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>remark</span></td><td>string</td><td>非必须</td><td></td><td>流水备注</td><td></td></tr>
@@ -267,12 +269,11 @@ code {
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidIncrement</span></td><td>number</td><td>非必须</td><td></td><td>最小加价幅度</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>参拍保证金金额</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>currentBidPrice</span></td><td>number</td><td>非必须</td><td></td><td>当前最高出价</td><td></td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>currentBidderId</span></td><td>integer</td><td>非必须</td><td></td><td>当前最高出价人ID</td><td>format: int64</td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>currentBidderNickname</span></td><td>string</td><td>非必须</td><td></td><td>当前领先者昵称（脱敏，如 淘***；公开接口不返回用户ID）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidCount</span></td><td>integer</td><td>非必须</td><td></td><td>出价次数</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionStartTime</span></td><td>string</td><td>非必须</td><td></td><td>开拍时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionEndTime</span></td><td>string</td><td>非必须</td><td></td><td>结拍时间（防偷塔延时后自动顺延）</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>extendCount</span></td><td>integer</td><td>非必须</td><td></td><td>延时次数</td><td>format: int32</td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auditRemark</span></td><td>string</td><td>非必须</td><td></td><td>审核备注/驳回原因</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>createTime</span></td><td>string</td><td>必须</td><td></td><td>发布时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>updateTime</span></td><td>string</td><td>必须</td><td></td><td>更新时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
@@ -298,16 +299,15 @@ code {
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>bidIncrement</span></td><td>number</td><td>非必须</td><td></td><td>最小加价幅度</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>参拍保证金金额</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>currentBidPrice</span></td><td>number</td><td>非必须</td><td></td><td>当前最高出价</td><td></td></tr>
-<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>currentBidderId</span></td><td>integer</td><td>非必须</td><td></td><td>当前最高出价人ID</td><td>format: int64</td></tr>
+<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>currentBidderNickname</span></td><td>string</td><td>非必须</td><td></td><td>当前领先者昵称（脱敏，如 淘***；公开接口不返回用户ID）</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>bidCount</span></td><td>integer</td><td>非必须</td><td></td><td>出价次数</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>auctionStartTime</span></td><td>string</td><td>非必须</td><td></td><td>开拍时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>auctionEndTime</span></td><td>string</td><td>非必须</td><td></td><td>结拍时间（防偷塔延时后自动顺延）</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>extendCount</span></td><td>integer</td><td>非必须</td><td></td><td>延时次数</td><td>format: int32</td></tr>
-<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>auditRemark</span></td><td>string</td><td>非必须</td><td></td><td>审核备注/驳回原因</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>createTime</span></td><td>string</td><td>必须</td><td></td><td>发布时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>updateTime</span></td><td>string</td><td>必须</td><td></td><td>更新时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-5-3">【卖家】发布二手/竞拍商品</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/item</code></p><p><strong>Method：</strong> <span class="badge badge-POST">POST</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER）</span></p><p><strong>接口描述：</strong> 卖家自动绑定为当前登录用户。校验 categoryId 对应分类处于启用状态；saleMode=1 必填 fixedPrice 与 stock；saleMode=2 必填 startPrice、bidIncrement、depositAmount、auctionEndTime。发布成功后默认进入 PENDING_AUDIT（待平台审核）。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-5-3">【卖家】发布二手/竞拍商品</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/item</code></p><p><strong>Method：</strong> <span class="badge badge-POST">POST</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER）</span></p><p><strong>接口描述：</strong> 卖家自动绑定为当前登录用户。校验 categoryId 对应分类处于启用状态；saleMode=1 必填 fixedPrice 与 stock；saleMode=2 必填 startPrice、bidIncrement、depositAmount、auctionDurationMinutes，金额都必须大于 0，且 depositAmount 不能大于 startPrice（保证尾款不为负）。结拍时间不由卖家填写：审核通过时才开始计时，auctionEndTime = 审核通过时间 + auctionDurationMinutes。发布成功后默认进入 PENDING_AUDIT（待平台审核）。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>Body（JSON）</strong></p><table><thead><tr><th>名称</th><th>类型</th><th>是否必须</th><th>默认值</th><th>备注</th><th>其他信息</th></tr></thead><tbody>
@@ -316,18 +316,18 @@ code {
 <tr><td><span style="padding-left:0px">description</span></td><td>string</td><td>非必须</td><td></td><td>商品成色与详细描述</td><td></td></tr>
 <tr><td><span style="padding-left:0px">coverImageUrl</span></td><td>string</td><td>必须</td><td></td><td>封面图地址（先调 /user/common/upload 上传至 OSS）</td><td></td></tr>
 <tr><td><span style="padding-left:0px">saleMode</span></td><td>integer</td><td>必须</td><td></td><td>交易模式：1-一口价直卖，2-限时竞价拍卖</td><td>format: int32</td></tr>
-<tr><td><span style="padding-left:0px">fixedPrice</span></td><td>number</td><td>非必须</td><td></td><td>一口价（saleMode=1 必填）</td><td></td></tr>
+<tr><td><span style="padding-left:0px">fixedPrice</span></td><td>number</td><td>非必须</td><td></td><td>一口价（saleMode=1 必填，大于 0）</td><td></td></tr>
 <tr><td><span style="padding-left:0px">stock</span></td><td>integer</td><td>非必须</td><td>1</td><td>库存数量（saleMode=1 必填，默认1）</td><td>format: int32</td></tr>
-<tr><td><span style="padding-left:0px">startPrice</span></td><td>number</td><td>非必须</td><td></td><td>起拍价（saleMode=2 必填）</td><td></td></tr>
-<tr><td><span style="padding-left:0px">bidIncrement</span></td><td>number</td><td>非必须</td><td></td><td>最小加价幅度（saleMode=2 必填）</td><td></td></tr>
-<tr><td><span style="padding-left:0px">depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>参拍保证金（saleMode=2 必填）</td><td></td></tr>
-<tr><td><span style="padding-left:0px">auctionEndTime</span></td><td>string</td><td>非必须</td><td></td><td>预计结拍时间（saleMode=2 必填，须晚于当前时间）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:0px">startPrice</span></td><td>number</td><td>非必须</td><td></td><td>起拍价（saleMode=2 必填，大于 0）</td><td></td></tr>
+<tr><td><span style="padding-left:0px">bidIncrement</span></td><td>number</td><td>非必须</td><td></td><td>最小加价幅度（saleMode=2 必填，大于 0）</td><td></td></tr>
+<tr><td><span style="padding-left:0px">depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>参拍保证金（saleMode=2 必填，大于 0 且不能大于 startPrice）</td><td></td></tr>
+<tr><td><span style="padding-left:0px">auctionDurationMinutes</span></td><td>integer</td><td>非必须</td><td></td><td>竞拍时长（分钟，saleMode=2 必填，10 ~ 10080，即 10 分钟到 7 天）</td><td>format: int32</td></tr>
 </tbody></table><h3>返回数据</h3><table><thead><tr><th>名称</th><th>类型</th><th>是否必须</th><th>默认值</th><th>备注</th><th>其他信息</th></tr></thead><tbody>
 <tr><td><span style="padding-left:0px">code</span></td><td>integer</td><td>必须</td><td>200</td><td>状态码：200成功，其他为业务/系统错误码</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:0px">message</span></td><td>string</td><td>必须</td><td>操作成功</td><td>提示信息</td><td></td></tr>
 <tr><td><span style="padding-left:0px">data</span></td><td>integer</td><td>必须</td><td></td><td>新发布商品ID</td><td></td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-5-4">【卖家】编辑我的商品并重新送审</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/item</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为该商品卖家）</span></p><p><strong>接口描述：</strong> 仅允许修改本人发布的 PENDING_AUDIT 或 REJECTED 状态商品，修改后重置为 PENDING_AUDIT 等待审核。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-5-4">【卖家】编辑我的商品并重新送审</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/item</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为该商品卖家）</span></p><p><strong>接口描述：</strong> 仅允许修改本人发布的 PENDING_AUDIT 或 REJECTED 状态商品，修改后重置为 PENDING_AUDIT 等待审核。字段校验规则与发布接口相同（金额大于 0，保证金不能大于起拍价，竞拍时长 10 ~ 10080 分钟）。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>Body（JSON）</strong></p><table><thead><tr><th>名称</th><th>类型</th><th>是否必须</th><th>默认值</th><th>备注</th><th>其他信息</th></tr></thead><tbody>
@@ -340,14 +340,14 @@ code {
 <tr><td><span style="padding-left:0px">stock</span></td><td>integer</td><td>非必须</td><td></td><td>库存（saleMode=1）</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:0px">startPrice</span></td><td>number</td><td>非必须</td><td></td><td>起拍价（saleMode=2）</td><td></td></tr>
 <tr><td><span style="padding-left:0px">bidIncrement</span></td><td>number</td><td>非必须</td><td></td><td>加价幅度（saleMode=2）</td><td></td></tr>
-<tr><td><span style="padding-left:0px">depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>保证金（saleMode=2）</td><td></td></tr>
-<tr><td><span style="padding-left:0px">auctionEndTime</span></td><td>string</td><td>非必须</td><td></td><td>结拍时间（saleMode=2）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:0px">depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>保证金（saleMode=2，不能大于 startPrice）</td><td></td></tr>
+<tr><td><span style="padding-left:0px">auctionDurationMinutes</span></td><td>integer</td><td>非必须</td><td></td><td>竞拍时长（分钟，saleMode=2，10 ~ 10080）</td><td>format: int32</td></tr>
 </tbody></table><h3>返回数据</h3><table><thead><tr><th>名称</th><th>类型</th><th>是否必须</th><th>默认值</th><th>备注</th><th>其他信息</th></tr></thead><tbody>
 <tr><td><span style="padding-left:0px">code</span></td><td>integer</td><td>必须</td><td>200</td><td>状态码：200成功，其他为业务/系统错误码</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:0px">message</span></td><td>string</td><td>必须</td><td>操作成功</td><td>提示信息</td><td></td></tr>
 <tr><td><span style="padding-left:0px">data</span></td><td>object</td><td>非必须</td><td></td><td>null</td><td></td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-5-5">【卖家】主动下架/关闭商品</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/item/{id}/close</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为该商品卖家）</span></p><p><strong>接口描述：</strong> 校验 sellerId == 当前用户。一口价在售或竞拍无人出价时允许主动下架（状态变为 CLOSED）；若已有出价或已售出则禁止下架。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-5-5">【卖家】主动下架/关闭商品</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/item/{id}/close</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为该商品卖家）</span></p><p><strong>接口描述：</strong> 校验 sellerId == 当前用户。一口价在售或竞拍无人出价时允许主动下架（状态变为 CLOSED）；若已有出价或已售出则禁止下架。竞拍商品下架时，同一事务退还所有已缴保证金（UNFREEZE_REFUND）；下架用 CAS 条件更新（WHERE 中带上状态与 current_bidder_id IS NULL），与并发出价之间只会有一个成功。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>id</td><td>1</td><td>商品ID</td></tr>
@@ -384,11 +384,12 @@ code {
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>startPrice</span></td><td>number</td><td>非必须</td><td></td><td>起拍价（saleMode=2时有值）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidIncrement</span></td><td>number</td><td>非必须</td><td></td><td>最小加价幅度</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>depositAmount</span></td><td>number</td><td>非必须</td><td></td><td>参拍保证金金额</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionDurationMinutes</span></td><td>integer</td><td>非必须</td><td></td><td>竞拍时长（分钟，saleMode=2时有值）</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>currentBidPrice</span></td><td>number</td><td>非必须</td><td></td><td>当前最高出价</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>currentBidderId</span></td><td>integer</td><td>非必须</td><td></td><td>当前最高出价人ID</td><td>format: int64</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidCount</span></td><td>integer</td><td>非必须</td><td></td><td>出价次数</td><td>format: int32</td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionStartTime</span></td><td>string</td><td>非必须</td><td></td><td>开拍时间</td><td>format: date-time</td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionEndTime</span></td><td>string</td><td>非必须</td><td></td><td>结拍时间（防偷塔延时后自动顺延）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionStartTime</span></td><td>string</td><td>非必须</td><td></td><td>开拍时间（审核通过时设置）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auctionEndTime</span></td><td>string</td><td>非必须</td><td></td><td>结拍时间（审核通过时 = 开拍时间 + 竞拍时长，防偷塔延时后自动顺延；审核通过前为空）</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>extendCount</span></td><td>integer</td><td>非必须</td><td></td><td>延时次数</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>auditRemark</span></td><td>string</td><td>非必须</td><td></td><td>审核备注/驳回原因</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>createTime</span></td><td>string</td><td>必须</td><td></td><td>发布时间</td><td>format: date-time</td></tr>
@@ -407,7 +408,7 @@ code {
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>amount</span></td><td>number</td><td>必须</td><td></td><td>冻结保证金金额</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>status</span></td><td>string</td><td>必须</td><td>FROZEN</td><td>状态：FROZEN</td><td></td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-6-2">【买家】提交竞拍出价</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/auction/{itemId}/bid</code></p><p><strong>Method：</strong> <span class="badge badge-POST">POST</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，非卖家且已缴保证金）</span></p><p><strong>接口描述：</strong> 核心并发事务：校验已缴保证金、首次出价 &gt;= startPrice、后续出价 &gt;= currentBidPrice + bidIncrement；若距结拍 &lt;= 60 秒自动延时 2 分钟；MyBatis-Plus @Version 乐观锁 +（第4周）Redisson 分布式锁防撞价。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-6-2">【买家】提交竞拍出价</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/auction/{itemId}/bid</code></p><p><strong>Method：</strong> <span class="badge badge-POST">POST</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，非卖家且已缴保证金）</span></p><p><strong>接口描述：</strong> 核心并发事务（悲观锁）：先用 SELECT ... FOR UPDATE 锁住该商品，同一商品的出价排队处理，每次都按最新价格判断；校验已缴保证金、首次出价 &gt;= startPrice、后续出价 &gt;= currentBidPrice + bidIncrement，不够高返回 AUCTION_BID_TOO_LOW 并提示当前最高价；若距结拍 &lt;= 60 秒自动延时 2 分钟；auction_bid 的 (item_id, bid_amount) 唯一索引兜底防同价；第 4 周再加 Redisson 分布式锁。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
@@ -438,13 +439,12 @@ code {
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>records</span></td><td>object []</td><td>必须</td><td></td><td>当前页数据列表</td><td>item 类型: object</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>id</span></td><td>integer</td><td>必须</td><td></td><td>出价记录ID</td><td>format: int64</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>itemId</span></td><td>integer</td><td>必须</td><td></td><td>商品ID</td><td>format: int64</td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidderId</span></td><td>integer</td><td>必须</td><td></td><td>出价人ID</td><td>format: int64</td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidderNickname</span></td><td>string</td><td>非必须</td><td></td><td>出价人昵称（可脱敏）</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidderNickname</span></td><td>string</td><td>必须</td><td></td><td>出价人昵称（脱敏，如 淘***；公开接口不返回出价人ID）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>bidAmount</span></td><td>number</td><td>必须</td><td></td><td>出价金额</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>triggeredExtension</span></td><td>integer</td><td>必须</td><td></td><td>是否触发防偷塔延时：0-否，1-是</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>createTime</span></td><td>string</td><td>必须</td><td></td><td>出价时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-6-4">【买家】查询我的保证金记录</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/auction/my/deposits</code></p><p><strong>Method：</strong> <span class="badge badge-GET">GET</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER）</span></p><p><strong>接口描述：</strong> 查看我参与过的竞拍保证金状态（冻结中/已抵扣/落标已退还/违约已罚没）。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-6-4">【买家】查询我的保证金记录</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/auction/my/deposits</code></p><p><strong>Method：</strong> <span class="badge badge-GET">GET</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER）</span></p><p><strong>接口描述：</strong> 查看我参与过的竞拍保证金状态（冻结中，含中标待付尾款 / 付尾款时已抵扣 / 已退还 / 违约已罚没）。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 </tbody></table><p><strong>Query 参数</strong></p><table><thead><tr><th>参数名称</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>page</td><td>是</td><td>1</td><td>页码</td></tr>
@@ -461,11 +461,11 @@ code {
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>itemId</span></td><td>integer</td><td>必须</td><td></td><td>商品ID</td><td>format: int64</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>itemTitle</span></td><td>string</td><td>非必须</td><td></td><td>商品标题</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>amount</span></td><td>number</td><td>必须</td><td></td><td>保证金金额</td><td></td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>status</span></td><td>string</td><td>必须</td><td></td><td>状态：FROZEN / DEDUCTED / REFUNDED / FORFEITED</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>status</span></td><td>string</td><td>必须</td><td></td><td>状态：FROZEN（冻结中，含中标待付尾款）/ DEDUCTED（付尾款时已抵扣）/ REFUNDED（落标、流拍、下架或订单退款后已退还）/ FORFEITED（中标违约，已罚没并赔付卖家）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>refundTime</span></td><td>string</td><td>非必须</td><td></td><td>退还时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>createTime</span></td><td>string</td><td>必须</td><td></td><td>缴纳时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h1 id="sec-7">C端-交易订单接口（买家+卖家共用）</h1><p>一口价直卖下单与竞拍结拍中标单共用同一套状态机：PENDING_PAY -&gt; PAID -&gt; SHIPPED -&gt; COMPLETED（或 CANCELLED）。采用轻量收货地址（shippingAddress）和发货快递单号（trackingNo），无需单独建地址簿表。</p><h2 id="ep-7-1">【买家】一口价商品下单</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/fixed-price/{itemId}</code></p><p><strong>Method：</strong> <span class="badge badge-POST">POST</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，非卖家）</span></p><p><strong>接口描述：</strong> 调用 FixedPriceOrderStrategy 策略：校验商品为 ON_SALE 且非本人商品，原子扣减库存，生成 15 分钟内有效的 PENDING_PAY 订单。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h1 id="sec-7">C端-交易订单接口（买家+卖家共用）</h1><p>一口价直卖下单与竞拍结拍中标单共用同一套状态机：PENDING_PAY -&gt; PAID -&gt; SHIPPED -&gt; COMPLETED（或 CANCELLED）。待支付超时（一口价 15 分钟、竞拍中标单 24 小时）和待发货超时（72 小时）由系统自动取消，待收货超过 7 天自动确认收货。采用轻量收货地址（shippingAddress）和发货快递单号（trackingNo），无需单独建地址簿表。</p><h2 id="ep-7-1">【买家】一口价商品下单</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/fixed-price/{itemId}</code></p><p><strong>Method：</strong> <span class="badge badge-POST">POST</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，非卖家）</span></p><p><strong>接口描述：</strong> 调用 FixedPriceOrderStrategy 策略：校验商品为 ON_SALE 且非本人商品，原子扣减库存，生成 15 分钟内有效的 PENDING_PAY 订单。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
@@ -483,7 +483,7 @@ code {
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>status</span></td><td>string</td><td>必须</td><td>PENDING_PAY</td><td>订单状态</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>payExpireTime</span></td><td>string</td><td>必须</td><td></td><td>支付截止时间（15分钟后）</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-7-2">【买家】支付订单（货款/竞拍尾款）</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/pay</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单买家）</span></p><p><strong>接口描述：</strong> 校验 PENDING_PAY 且未超时；从买家钱包扣减 payableAmount（竞拍单已自动扣除保证金，此处仅付尾款，并可补充收货信息），写入 PAY_ORDER 流水，CAS 更新订单为 PAID。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-7-2">【买家】支付订单（货款/竞拍尾款）</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/pay</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单买家）</span></p><p><strong>接口描述：</strong> 校验 PENDING_PAY 且未超过 payExpireTime，同一事务内扣款（可补充收货信息）。一口价订单：从可用余额扣减 payableAmount（= totalAmount），写 PAY_ORDER 流水；竞拍中标单：先把冻结的保证金抵扣货款（冻结余额减 depositDeducted，写 DEDUCT_DEPOSIT 流水，保证金 FROZEN → DEDUCTED），再从可用余额扣尾款 payableAmount（写 PAY_ORDER 流水）。CAS 更新订单为 PAID，记录 payTime，并设置发货截止时间 shipExpireTime = payTime + 72 小时。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
@@ -495,7 +495,7 @@ code {
 <tr><td><span style="padding-left:0px">message</span></td><td>string</td><td>必须</td><td>操作成功</td><td>提示信息</td><td></td></tr>
 <tr><td><span style="padding-left:0px">data</span></td><td>object</td><td>非必须</td><td></td><td>null</td><td></td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-7-3">【买家】取消待支付订单</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/cancel</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单买家）</span></p><p><strong>接口描述：</strong> 仅 PENDING_PAY 状态可取消：一口价订单自动恢复商品库存与 ON_SALE 状态；竞拍中标单拒付取消则保证金状态改为 FORFEITED（违约罚没）。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-7-3">【买家】取消待支付订单</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/cancel</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单买家）</span></p><p><strong>接口描述：</strong> 仅 PENDING_PAY 状态可取消（超过 payExpireTime 未支付的订单由系统自动取消，规则相同）：一口价订单恢复商品库存，商品如果是 SOLD 则改回 ON_SALE；竞拍中标单视为违约，保证金罚没并赔付给卖家（中标者写 FORFEIT_DEPOSIT 流水、卖家写 COMPENSATE_SELLER 流水，保证金 FROZEN → FORFEITED），商品 SOLD → UNSOLD。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
@@ -507,7 +507,7 @@ code {
 <tr><td><span style="padding-left:0px">message</span></td><td>string</td><td>必须</td><td>操作成功</td><td>提示信息</td><td></td></tr>
 <tr><td><span style="padding-left:0px">data</span></td><td>object</td><td>非必须</td><td></td><td>null</td><td></td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-7-4">【卖家】卖家发货</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/ship</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单卖家）</span></p><p><strong>接口描述：</strong> 校验 sellerId == 当前用户，CAS 将订单状态从 PAID 更新为 SHIPPED，记录 shipTime 与可选快递单号 trackingNo。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-7-4">【卖家】卖家发货</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/ship</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单卖家）</span></p><p><strong>接口描述：</strong> 校验 sellerId == 当前用户，CAS 将订单状态从 PAID 更新为 SHIPPED，记录 shipTime 与可选快递单号 trackingNo，并设置自动确认收货时间 confirmExpireTime = shipTime + 7 天。超过 shipExpireTime 仍未发货的订单，由系统自动取消并把 totalAmount 全额退给买家（ORDER_REFUND 流水；竞拍单保证金 DEDUCTED → REFUNDED），商品下架为 CLOSED。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 <tr><td>Content-Type</td><td>application/json</td><td>是</td><td></td><td></td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
@@ -519,7 +519,7 @@ code {
 <tr><td><span style="padding-left:0px">message</span></td><td>string</td><td>必须</td><td>操作成功</td><td>提示信息</td><td></td></tr>
 <tr><td><span style="padding-left:0px">data</span></td><td>object</td><td>非必须</td><td></td><td>null</td><td></td></tr>
 <tr><td><span style="padding-left:0px">timestamp</span></td><td>integer</td><td>必须</td><td></td><td>响应时间戳（毫秒）</td><td>format: int64</td></tr>
-</tbody></table><h2 id="ep-7-5">【买家】买家确认收货（触发卖家打款结算）</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/confirm</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单买家）</span></p><p><strong>接口描述：</strong> 校验 buyerId == 当前用户，CAS 将订单状态从 SHIPPED 更新为 COMPLETED，同一事务向卖家钱包入账 totalAmount 并写 SETTLE_SELLER 流水。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
+</tbody></table><h2 id="ep-7-5">【买家】买家确认收货（触发卖家打款结算）</h2><h3>基本信息</h3><p><strong>Path：</strong> <code>/user/order/{orderNo}/confirm</code></p><p><strong>Method：</strong> <span class="badge badge-PUT">PUT</span></p><p><strong>访问权限：</strong> <span class="role-tag">需登录（USER，且为订单买家）</span></p><p><strong>接口描述：</strong> 校验 buyerId == 当前用户，CAS 将订单状态从 SHIPPED 更新为 COMPLETED，同一事务向卖家钱包入账 totalAmount 并写 SETTLE_SELLER 流水。超过 confirmExpireTime 买家仍未确认的，由系统自动确认收货，结算逻辑相同。</p><h3>请求参数</h3><p><strong>Headers</strong></p><table><thead><tr><th>参数名称</th><th>参数值</th><th>是否必须</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>Authorization</td><td>Bearer &lt;JWT Token&gt;</td><td>是</td><td>Bearer eyJhbGci...</td><td>登录后获取的 JWT 令牌</td></tr>
 </tbody></table><p><strong>路径参数（Path）</strong></p><table><thead><tr><th>参数名称</th><th>示例</th><th>备注</th></tr></thead><tbody>
 <tr><td>orderNo</td><td>ORD202612150001</td><td>订单号</td></tr>
@@ -551,12 +551,14 @@ code {
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>buyerId</span></td><td>integer</td><td>必须</td><td></td><td>买家ID</td><td>format: int64</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>saleMode</span></td><td>integer</td><td>必须</td><td></td><td>交易模式：1-一口价，2-限时竞价中标</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>totalAmount</span></td><td>number</td><td>必须</td><td></td><td>订单成交总金额</td><td></td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>depositDeducted</span></td><td>number</td><td>必须</td><td></td><td>已抵扣保证金（一口价为0）</td><td></td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>depositDeducted</span></td><td>number</td><td>必须</td><td></td><td>保证金抵扣金额（一口价为 0；竞拍单 = 保证金，付尾款时从冻结余额扣除）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>payableAmount</span></td><td>number</td><td>必须</td><td></td><td>买家实际应付金额（总价-已抵扣保证金）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>status</span></td><td>string</td><td>必须</td><td></td><td>状态：PENDING_PAY / PAID / SHIPPED / COMPLETED / CANCELLED</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>shippingAddress</span></td><td>string</td><td>非必须</td><td></td><td>买家收货信息（选填快照）</td><td></td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>trackingNo</span></td><td>string</td><td>非必须</td><td></td><td>卖家发货快递单号（选填）</td><td></td></tr>
-<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>payExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>支付截止时间（下单后15分钟）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>payExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>支付截止时间（一口价下单后 15 分钟，竞拍中标单结拍后 24 小时）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>shipExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>发货截止时间（支付后 72 小时，超时未发货自动取消并全额退款）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>confirmExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>自动确认收货时间（发货后 7 天）</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>payTime</span></td><td>string</td><td>非必须</td><td></td><td>支付完成时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>shipTime</span></td><td>string</td><td>非必须</td><td></td><td>卖家发货时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:40px"><span style="color:#8c8a8a">├─ </span>completeTime</span></td><td>string</td><td>非必须</td><td></td><td>确认收货完成时间</td><td>format: date-time</td></tr>
@@ -582,12 +584,14 @@ code {
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>buyerId</span></td><td>integer</td><td>必须</td><td></td><td>买家ID</td><td>format: int64</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>saleMode</span></td><td>integer</td><td>必须</td><td></td><td>交易模式：1-一口价，2-限时竞价中标</td><td>format: int32</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>totalAmount</span></td><td>number</td><td>必须</td><td></td><td>订单成交总金额</td><td></td></tr>
-<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>depositDeducted</span></td><td>number</td><td>必须</td><td></td><td>已抵扣保证金（一口价为0）</td><td></td></tr>
+<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>depositDeducted</span></td><td>number</td><td>必须</td><td></td><td>保证金抵扣金额（一口价为 0；竞拍单 = 保证金，付尾款时从冻结余额扣除）</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>payableAmount</span></td><td>number</td><td>必须</td><td></td><td>买家实际应付金额（总价-已抵扣保证金）</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>status</span></td><td>string</td><td>必须</td><td></td><td>状态：PENDING_PAY / PAID / SHIPPED / COMPLETED / CANCELLED</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>shippingAddress</span></td><td>string</td><td>非必须</td><td></td><td>买家收货信息（选填快照）</td><td></td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>trackingNo</span></td><td>string</td><td>非必须</td><td></td><td>卖家发货快递单号（选填）</td><td></td></tr>
-<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>payExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>支付截止时间（下单后15分钟）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>payExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>支付截止时间（一口价下单后 15 分钟，竞拍中标单结拍后 24 小时）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>shipExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>发货截止时间（支付后 72 小时，超时未发货自动取消并全额退款）</td><td>format: date-time</td></tr>
+<tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>confirmExpireTime</span></td><td>string</td><td>非必须</td><td></td><td>自动确认收货时间（发货后 7 天）</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>payTime</span></td><td>string</td><td>非必须</td><td></td><td>支付完成时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>shipTime</span></td><td>string</td><td>非必须</td><td></td><td>卖家发货时间</td><td>format: date-time</td></tr>
 <tr><td><span style="padding-left:20px"><span style="color:#8c8a8a">├─ </span>completeTime</span></td><td>string</td><td>非必须</td><td></td><td>确认收货完成时间</td><td>format: date-time</td></tr>

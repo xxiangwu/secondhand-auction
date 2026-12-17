@@ -64,7 +64,7 @@ public class AuditLogAspect {
                 record.setOperatorId(user.getUserId());
                 record.setOperatorRole(user.getRole().name());
             }
-            record.setModule(auditLog.module());
+            record.setModule(auditLog.value().name());
             record.setAction(auditLog.action());
             record.setRequestUri(uri);
             record.setRequestParams(truncate(Arrays.toString(joinPoint.getArgs()), MAX_PARAM_LENGTH));

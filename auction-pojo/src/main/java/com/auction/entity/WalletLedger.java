@@ -27,7 +27,12 @@ public class WalletLedger implements Serializable {
     private Long userId;
     private String bizNo;
     private String bizType;
+    /** 业务金额（始终为正数） */
     private BigDecimal amount;
+    /** 本笔可用余额变动（带正负号） */
+    private BigDecimal availableChange;
+    /** 本笔冻结余额变动（带正负号） */
+    private BigDecimal frozenChange;
     private BigDecimal availableBalanceAfter;
     private BigDecimal frozenBalanceAfter;
     private String remark;

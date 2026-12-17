@@ -6,9 +6,9 @@
 
 - **C2C 买/卖合一与双端分层**：普通用户（`USER`）在用户端 `/user/**` 既是买家也是卖家；平台管理员（`ADMIN`）在管理端 `/admin/**` 统一负责分类管理、商品审核、账号管理与全平台监管。
 - **双交易模式统一底座**：基于**策略模式**统一「一口价直卖」与「限时竞价拍卖」，共用统一交易订单状态机与模拟账务体系。
-- **高并发防超卖与防撞价（第 4 周落地）**：结合 **Redisson 分布式锁 + MyBatis-Plus `@Version` 乐观锁** 防止一口价超卖与竞拍并发出同价；基于 **Redis 缓存** 扛住热点商品查询。
+- **高并发防超卖与防撞价（第 3 → 第 4 周演进）**：一口价下单用 `UPDATE ... WHERE stock > 0` 扣库存，防止超卖；竞拍出价用 `SELECT ... FOR UPDATE` 悲观锁，让同一件商品的出价排队、每次按最新价格判断，再用唯一索引防止同价；第 4 周再叠加 **Redisson 分布式锁**，并用 **Redis 缓存** 扛住热点商品查询。
 - **防偷塔动态延时与 RocketMQ 动态结拍（第 3 → 第 6 周演进）**：结拍前 60 秒有新出价自动延时 2 分钟；消费延迟结拍消息时二次校验最新 `auction_end_time` + 状态机 CAS 幂等防误关单。
-- **资金账务安全与多线程异步批量退款（第 3 → 第 5 周演进）**：可用余额 / 冻结保证金分离，不可变资金流水表通过 `(biz_no, biz_type)` 唯一索引防重；结拍后基于自定义 `ThreadPoolExecutor + CompletableFuture` 异步批量退还落标保证金。
+- **资金账务安全与多线程异步批量退款（第 3 → 第 5 周演进）**：可用余额 / 冻结保证金分离，每笔资金变动都记一条流水（写明可用余额和冻结余额各变了多少，方便对账），并通过 `(biz_no, biz_type)` 唯一索引防止重复记账；中标者不付款，保证金赔给卖家；卖家超时不发货，全额退款；结拍后基于自定义 `ThreadPoolExecutor + CompletableFuture` 异步批量退还落标保证金。
 - **手写轻量 RBAC 与 AOP 操作审计**：统一 `JwtAuthInterceptor` + `UserContext (ThreadLocal)` + `@RequireRole(UserRole.ADMIN)` + `@AuditLog` 实现用户端与管理端权限隔离及操作日志落库。
 
 ## 2. 多模块工程结构
@@ -16,7 +16,7 @@
 ```text
 secondhand-auction/                      # Maven 父工程（统一版本管理）
 ├── docs/                                # 离线 YApi 风格 HTML 接口文档（用户端 + 管理端）
-├── sql/                                 # schema.sql（全量建表+测试数据）与 migrate_v2.sql
+├── sql/                                 # schema.sql（全量建表+测试数据）与 migrate_v2.sql、migrate_v3.sql 升级脚本
 ├── auction-common/                      # 公共模块（常量/上下文/枚举/异常/配置属性/统一响应/工具）
 │   └── src/main/java/com/auction/
 │       ├── constant/                    # AuthConstants
@@ -59,6 +59,12 @@ secondhand-auction/                      # Maven 父工程（统一版本管理�
 mysql -u root -p < sql/schema.sql
 ```
 
+已经用旧版脚本建过库的，不用重建，执行升级脚本即可（从最早版本升级的，先执行 `migrate_v2.sql`）：
+
+```bash
+mysql -u root -p < sql/migrate_v3.sql
+```
+
 初始测试账号（密码统一为 `123456`）：
 - `admin`（平台管理员 `ADMIN`，统一负责审核与后台管理）
 - `seller01` / `buyer01` / `buyer02`（普通用户 `USER`，买/卖合一，初始钱包均已预置余额）
@@ -67,7 +73,7 @@ mysql -u root -p < sql/schema.sql
 ```bash
 cp auction-server/src/main/resources/application-local.yml.example auction-server/src/main/resources/application-local.yml
 ```
-打开 `auction-server/src/main/resources/application-local.yml` 填入本机 MySQL 密码与阿里云 OSS 参数（仅用户端上传图片使用）。
+打开 `auction-server/src/main/resources/application-local.yml` 填入本机 MySQL 账号密码、JWT 签名密钥与阿里云 OSS 参数（OSS 仅用户端上传图片使用）。
 
 ### 步骤 3：启动后端与 Nginx 反向代理联调
 ```bash
@@ -82,4 +88,4 @@ mvn -pl auction-server -am spring-boot:run
 
 ## 4. 详细开发路线图
 
-见 [DESIGN.md](./DESIGN.md)，包含状态机流转、第 3–6 周逐周编码清单、Redis / Redisson 改造指南及 JMeter 压测模板。
+见 [DESIGN.md](./DESIGN.md)，包含商品 / 订单 / 保证金状态机、资金流水记账与对账规则、出价与结拍的关键 SQL、第 3–6 周逐周编码清单、Redis / Redisson 改造指南及 JMeter 压测模板。

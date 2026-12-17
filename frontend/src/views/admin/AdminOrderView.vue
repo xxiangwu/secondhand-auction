@@ -86,6 +86,7 @@
           <div><strong>收货地址：</strong>{{ detail.shippingAddress || '未填写' }}</div>
           <div><strong>快递单号：</strong>{{ detail.trackingNo || '未发货' }}</div>
           <div><strong>下单时间：</strong>{{ detail.createTime || '-' }}</div>
+          <div><strong>截止时间：</strong>支付 {{ detail.payExpireTime || '-' }} / 发货 {{ detail.shipExpireTime || '-' }} / 自动确认收货 {{ detail.confirmExpireTime || '-' }}</div>
           <div><strong>支付时间：</strong>{{ detail.payTime || '-' }}</div>
           <div><strong>发货时间：</strong>{{ detail.shipTime || '-' }}</div>
           <div><strong>完成时间：</strong>{{ detail.completeTime || '-' }}</div>
