@@ -29,5 +29,5 @@ public final class MessageConstants {
 
     public static final String PHONE_ALREADY_EXISTS = "该手机号已被其他账号使用";
 
-    public static final String OLD_PASSWORD_ERROR = "原密码错误"
+    public static final String OLD_PASSWORD_ERROR = "原密码错误";
 }
