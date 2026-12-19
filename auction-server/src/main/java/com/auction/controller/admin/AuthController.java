@@ -1,5 +1,6 @@
 package com.auction.controller.admin;
 
+import com.auction.annotation.RequireRole;
 import com.auction.context.LoginUser;
 import com.auction.dto.AdminLoginDTO;
 import com.auction.entity.SysUser;
@@ -10,6 +11,7 @@ import com.auction.utils.JwtUtil;
 import com.auction.vo.AdminLoginVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,7 +33,7 @@ public class AuthController {
 
     @Operation(summary = "管理员登录")
     @PostMapping("/login")
-    public Result<AdminLoginVO> login(@RequestBody AdminLoginDTO adminLoginDTO) {
+    public Result<AdminLoginVO> login(@Valid @RequestBody AdminLoginDTO adminLoginDTO) {
         SysUser sysUser = authService.login(adminLoginDTO);
 
         LoginUser loginUser = LoginUser.builder()
@@ -57,6 +59,7 @@ public class AuthController {
      * 管理端退出登录
      */
     @Operation(summary = "管理员退出登录")
+    @RequireRole(UserRole.ADMIN)
     @PostMapping("/logout")
     public Result<String> logout() {
         return Result.success();

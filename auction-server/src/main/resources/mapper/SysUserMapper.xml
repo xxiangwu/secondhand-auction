@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auction.mapper.SysUserMapper">
+
+
+    <select id="userPageQuery" resultType="com.auction.vo.UserPageQueryVO">
+        SELECT id,
+               username,
+               nickname,
+               phone,
+               role,
+               status,
+               create_time
+        FROM sys_user
+        <where>
+            <if test="userPageQueryDTO.username != null and userPageQueryDTO.username != ''">
+                AND (username LIKE CONCAT('%', #{userPageQueryDTO.username}, '%')
+                     OR nickname LIKE CONCAT('%', #{userPageQueryDTO.username}, '%'))
+            </if>
+            <if test="userPageQueryDTO.role != null and userPageQueryDTO.role != ''">
+                AND role = #{userPageQueryDTO.role}
+            </if>
+            <if test="userPageQueryDTO.status != null">
+                AND status = #{userPageQueryDTO.status}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+    </select>
+</mapper>

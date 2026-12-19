@@ -14,6 +14,7 @@ import com.auction.service.AuditItemService;
 import com.auction.vo.AdminItemVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,7 +60,7 @@ public class AuditController {
     @Operation(summary = "商品审核")
     @PutMapping("/{id}/audit")
     @AuditLog(value = LogModule.ITEM_AUDIT, action = ActionConstants.AUDIT_ITEM)
-    public Result<String> audit(@PathVariable Long id, @RequestBody AuditDTO auditDTO) {
+    public Result<String> audit(@PathVariable Long id, @Valid @RequestBody AuditDTO auditDTO) {
         auditItemService.audit(id, auditDTO);
         return Result.success();
     }
@@ -70,8 +71,8 @@ public class AuditController {
     @Operation(summary = "强制下架商品")
     @PutMapping("/{id}/force-close")
     @AuditLog(value = LogModule.ITEM_FORCE_OFFLINE, action = ActionConstants.FORCE_CLOSE_ITEM)
-    public Result<String> forceClose(@PathVariable Long id, @RequestBody ForceCloseDTO forceCloseDTO) {
-        auditItemService.forceClose(id,forceCloseDTO);
+    public Result<String> forceClose(@PathVariable Long id, @Valid @RequestBody ForceCloseDTO forceCloseDTO) {
+        auditItemService.forceClose(id, forceCloseDTO);
         return Result.success();
     }
 

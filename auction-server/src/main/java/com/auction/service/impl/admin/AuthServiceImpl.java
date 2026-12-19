@@ -1,5 +1,6 @@
 package com.auction.service.impl.admin;
 
+import com.auction.constant.StatusConstants;
 import com.auction.dto.AdminLoginDTO;
 import com.auction.entity.SysUser;
 import com.auction.enumeration.ResultCode;
@@ -32,15 +33,15 @@ public class AuthServiceImpl implements AuthService {
         SysUser sysUser = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, username));
 
         // 用户不存在或密码错误
-        if (sysUser == null ||!passwordEncoder.matches(password, sysUser.getPasswordHash())) {
+        if (sysUser == null || password == null || !passwordEncoder.matches(password, sysUser.getPasswordHash())) {
             throw new BusinessException(ResultCode.INVALID_CREDENTIALS);
         }
         // 用户禁用
-        if (sysUser.getStatus() == 0) {
+        if (Integer.valueOf(StatusConstants.DISABLED).equals(sysUser.getStatus())) {
             throw new BusinessException(ResultCode.USER_DISABLED);
         }
         //检验身份是否合法
-        if (!sysUser.getRole().equals(UserRole.ADMIN.name())) {
+        if (!UserRole.ADMIN.name().equals(sysUser.getRole())) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
 

@@ -8,8 +8,8 @@ public enum LogModule {
     //强制下架商品
     ITEM_FORCE_OFFLINE,
 
-    //封禁账号
-    USER_BAN,
+    //启用禁用账号
+    USER_START_OR_STOP,
 
     //新增账号
     USER_ADD;

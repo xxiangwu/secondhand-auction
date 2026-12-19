@@ -8,5 +8,26 @@ public final class MessageConstants {
 
     public static final String FORCE_CLOSE_REASON_NOT_NULL = "强制下架理由不能为空";
 
+    public static final String INVALID_AUCTION_DURATION_TIME ="竞拍商品缺少有效的竞拍时长";
 
+    public static final String INVALID_SALE_MODE ="商品交易模式无效";
+
+    public static final String INVALID_CATEGORY_ID ="商品分类ID无效";
+
+    public static final String INVALID_CATEGORY_STATUS ="商品分类状态无效";
+
+    public static final String USER_NOT_EXIST = "用户不存在";
+
+
+    public static final String USER_ALREADY_EXISTS = "用户已存在";
+
+    public static final String INVALID_USER_ID = "用户ID无效";
+
+    public static final String INVALID_USER_STATUS = "用户状态无效";
+
+    public static final String CANNOT_DISABLE_CURRENT_ADMIN = "不能禁用当前登录的管理员账号";
+
+    public static final String PHONE_ALREADY_EXISTS = "该手机号已被其他账号使用";
+
+    public static final String OLD_PASSWORD_ERROR = "原密码错误"
 }

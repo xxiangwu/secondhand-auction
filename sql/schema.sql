@@ -45,7 +45,6 @@ CREATE TABLE IF NOT EXISTS `user_wallet` (
   `user_id` bigint NOT NULL COMMENT '所属用户ID',
   `available_balance` decimal(12,2) NOT NULL DEFAULT '0.00' COMMENT '可用余额（元）',
   `frozen_balance` decimal(12,2) NOT NULL DEFAULT '0.00' COMMENT '冻结保证金（元）',
-  `version` int NOT NULL DEFAULT '0' COMMENT '乐观锁版本号（防并发扣负）',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

@@ -111,7 +111,7 @@ PENDING_PAY（待支付：一口价 15 分钟，竞拍中标单 24 小时）
   - `PUT /user/order/{orderNo}/pay`：校验 `PENDING_PAY` 且未过 `payExpireTime`，同一事务内：
     - 一口价订单：扣减买家可用余额 `payable_amount`（= `total_amount`），写 `PAY_ORDER` 流水；
     - 竞拍中标单：先把冻结的保证金抵扣货款（冻结余额 −`deposit_deducted`，写 `DEDUCT_DEPOSIT` 流水，保证金 `FROZEN -> DEDUCTED`），再从可用余额扣尾款 `payable_amount`（写 `PAY_ORDER` 流水）；
-    - 扣款用乐观锁或 `WHERE available_balance >= #{amount}` 条件更新，余额不足直接失败，不能扣成负数；
+    - 扣款在事务内用 `SELECT ... FOR UPDATE` 锁住钱包行（校验 `available_balance >= amount` 后再扣减并写流水），余额不足直接失败，不能扣成负数；若同一事务涉及双方钱包（如罚没赔付），按 `user_id` 升序加锁防死锁；
     - 订单 CAS 更新为 `PAID`，记录 `pay_time`，`ship_expire_time = pay_time + 72 小时`
   - `PUT /user/order/{orderNo}/cancel`（买家取消待支付订单）：`PENDING_PAY -> CANCELLED`，商品和保证金按上面的状态机回退
   - `PUT /user/order/{orderNo}/ship`（卖家发货）：`PAID -> SHIPPED`，记录 `ship_time`，`confirm_expire_time = ship_time + 7 天`

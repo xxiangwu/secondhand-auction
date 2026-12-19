@@ -1,5 +1,6 @@
 package com.auction.service.impl.admin;
 
+import com.auction.constant.MessageConstants;
 import com.auction.constant.StatusConstants;
 import com.auction.dto.CategoryDTO;
 import com.auction.dto.CategoryPageQueryDTO;
@@ -13,7 +14,6 @@ import com.auction.result.PageResult;
 import com.auction.service.CategoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -33,12 +33,19 @@ public class CategoryServiceImpl implements CategoryService {
      * @param categoryDTO
      */
     @Override
-    public void save(CategoryDTO categoryDTO) {
-        Category category = new Category();
-        BeanUtils.copyProperties(categoryDTO, category);
-        category.setStatus(StatusConstants.ENABLED);
+    public Long save(CategoryDTO categoryDTO) {
+        String name = categoryDTO.getName().trim();
+        Long exists = categoryMapper.selectCount(new LambdaQueryWrapper<Category>().eq(Category::getName, name));
+        if (exists > 0) {
+            throw new BusinessException(ResultCode.CATEGORY_ALREADY_EXISTS);
+        }
+        Category category = Category.builder()
+                .name(name)
+                .sort(categoryDTO.getSort())
+                .status(StatusConstants.ENABLED)
+                .build();
         categoryMapper.insert(category);
-
+        return category.getId();
     }
 
     /**
@@ -47,8 +54,25 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     public void update(CategoryDTO categoryDTO) {
-        Category category = new Category();
-        BeanUtils.copyProperties(categoryDTO, category);
+        if (categoryDTO.getId() == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "分类ID不能为空");
+        }
+        Category existing = categoryMapper.selectById(categoryDTO.getId());
+        if (existing == null) {
+            throw new BusinessException(ResultCode.CATEGORY_NOT_FOUND);
+        }
+        String name = categoryDTO.getName().trim();
+        Long dup = categoryMapper.selectCount(new LambdaQueryWrapper<Category>()
+                .eq(Category::getName, name)
+                .ne(Category::getId, categoryDTO.getId()));
+        if (dup > 0) {
+            throw new BusinessException(ResultCode.CATEGORY_ALREADY_EXISTS);
+        }
+        Category category = Category.builder()
+                .id(categoryDTO.getId())
+                .name(name)
+                .sort(categoryDTO.getSort())
+                .build();
         categoryMapper.updateById(category);
     }
 
@@ -80,11 +104,20 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     public void startOrStop(Integer status, Long id) {
+        if (id == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_CATEGORY_ID);
+        }
+        if (status == null || (status != StatusConstants.ENABLED && status != StatusConstants.DISABLED)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_CATEGORY_STATUS);
+        }
         Category category = Category.builder()
                 .status(status)
                 .id(id)
                 .build();
-        categoryMapper.updateById(category);
+        int rows = categoryMapper.updateById(category);
+        if (rows == 0) {
+            throw new BusinessException(ResultCode.CATEGORY_NOT_FOUND);
+        }
     }
 
     /**
@@ -93,6 +126,12 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     public void deleteById(Long id) {
+        if (id == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "分类ID不能为空");
+        }
+        if (categoryMapper.selectById(id) == null) {
+            throw new BusinessException(ResultCode.CATEGORY_NOT_FOUND);
+        }
         //判断当前分类下有没有关联商品
         Long count = itemMapper.selectCount(new LambdaQueryWrapper<Item>().eq(Item::getCategoryId, id));
         if (count > 0) {

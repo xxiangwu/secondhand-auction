@@ -52,7 +52,14 @@ public class AuditItemServiceImpl implements AuditItemService {
      */
     @Override
     public AdminItemVO getAuditItem(Long id) {
-        return itemMapper.getAuditItem(id);
+        if (id == null) {
+            throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+        }
+        AdminItemVO adminItemVO = itemMapper.getAuditItem(id);
+        if (adminItemVO == null) {
+            throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+        }
+        return adminItemVO;
     }
 
     /**
@@ -62,14 +69,16 @@ public class AuditItemServiceImpl implements AuditItemService {
      */
     @Override
     public void audit(Long id, AuditDTO auditDTO) {
-
+        if (auditDTO == null || auditDTO.getApproved() == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "审核结果不能为空");
+        }
         //判断审核不通过时审核理由是否为空
-        if (!auditDTO.isApproved() && !StringUtils.hasText(auditDTO.getAuditRemark())) {
+        if (!auditDTO.getApproved() && !StringUtils.hasText(auditDTO.getAuditRemark())) {
             throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.AUDIT_REMARK_NOT_NULL);
         }
 
         Item item = itemMapper.selectById(id);
-        if (item == null){
+        if (item == null) {
             throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
         }
         if (!ItemStatus.PENDING_AUDIT.name().equals(item.getStatus())) {
@@ -81,17 +90,25 @@ public class AuditItemServiceImpl implements AuditItemService {
         updateWrapper.eq(Item::getId, id).eq(Item::getStatus, ItemStatus.PENDING_AUDIT.name())
                 .set(Item::getAuditorId, UserContext.getCurrentUserId())
                 .set(Item::getAuditRemark, auditDTO.getAuditRemark());
-        if (!auditDTO.isApproved()){
+        if (!auditDTO.getApproved()) {
             updateWrapper.set(Item::getStatus, ItemStatus.REJECTED.name());
-        }else if (SaleMode.fromCode(item.getSaleMode()) == SaleMode.FIXED_PRICE) {
-            updateWrapper.set(Item::getStatus, ItemStatus.ON_SALE.name());
-        }else{
-            updateWrapper.set(Item::getStatus, ItemStatus.AUCTIONING.name())
-                    .set(Item::getAuctionStartTime, now)
-                    .set(Item::getAuctionEndTime, now.plusMinutes(item.getAuctionDurationMinutes()));
+        } else {
+            SaleMode saleMode = SaleMode.fromCode(item.getSaleMode());
+            if (saleMode == SaleMode.FIXED_PRICE) {
+                updateWrapper.set(Item::getStatus, ItemStatus.ON_SALE.name());
+            } else if (saleMode == SaleMode.AUCTION) {
+                if (item.getAuctionDurationMinutes() == null || item.getAuctionDurationMinutes() <= 0) {
+                    throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_AUCTION_DURATION_TIME);
+                }
+                updateWrapper.set(Item::getStatus, ItemStatus.AUCTIONING.name())
+                        .set(Item::getAuctionStartTime, now)
+                        .set(Item::getAuctionEndTime, now.plusMinutes(item.getAuctionDurationMinutes()));
+            } else {
+                throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_SALE_MODE);
+            }
         }
         int rows = itemMapper.update(null, updateWrapper);
-        if (rows == 0){
+        if (rows == 0) {
             throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
         }
     }

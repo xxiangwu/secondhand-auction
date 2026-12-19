@@ -10,6 +10,7 @@ import com.auction.result.Result;
 import com.auction.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,7 +27,7 @@ import java.util.List;
 @Tag(name = "管理端-商品分类管理接口")
 @RequireRole(value = {UserRole.ADMIN})
 @Slf4j
-@RestController
+@RestController("adminCategoryController")
 @RequestMapping("/admin/category")
 public class CategoryController {
 
@@ -39,9 +40,9 @@ public class CategoryController {
      */
     @Operation(summary = "新增分类")
     @PostMapping
-    public Result<String> save(@RequestBody CategoryDTO categoryDTO){
-        categoryService.save(categoryDTO);
-        return Result.success();
+    public Result<Long> save(@Valid @RequestBody CategoryDTO categoryDTO) {
+        Long id = categoryService.save(categoryDTO);
+        return Result.success(id);
     }
 
     /**
@@ -49,7 +50,7 @@ public class CategoryController {
      */
     @Operation(summary = "修改分类")
     @PutMapping
-    public Result<String> update(@RequestBody CategoryDTO categoryDTO){
+    public Result<String> update(@Valid @RequestBody CategoryDTO categoryDTO) {
         categoryService.update(categoryDTO);
         return Result.success();
     }

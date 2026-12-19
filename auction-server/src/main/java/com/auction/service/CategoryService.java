@@ -8,7 +8,7 @@ import com.auction.result.PageResult;
 import java.util.List;
 
 public interface CategoryService {
-    void save(CategoryDTO categoryDTO);
+    Long save(CategoryDTO categoryDTO);
 
     void update(CategoryDTO categoryDTO);
 

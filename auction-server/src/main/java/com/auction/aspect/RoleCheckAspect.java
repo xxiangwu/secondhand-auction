@@ -11,6 +11,7 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
@@ -20,6 +21,7 @@ import java.util.Arrays;
  * RBAC 角色权限校验切面：配合 @RequireRole 注解拦截无权限调用。
  */
 @Aspect
+@Order(1)
 @Component
 public class RoleCheckAspect {
 
