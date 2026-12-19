@@ -30,4 +30,8 @@ public final class MessageConstants {
     public static final String PHONE_ALREADY_EXISTS = "该手机号已被其他账号使用";
 
     public static final String OLD_PASSWORD_ERROR = "原密码错误";
+
+    public static final String RECHARGE_AMOUNT_INVALID = "充值金额必须大于0且最多保留两位小数";
+
+    public static final String WALLET_ACCOUNT_NOT_EXIST = "钱包账户不存在";
 }
