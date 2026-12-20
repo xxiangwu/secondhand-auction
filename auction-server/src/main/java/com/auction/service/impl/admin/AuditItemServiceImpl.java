@@ -13,6 +13,7 @@ import com.auction.exception.BusinessException;
 import com.auction.mapper.ItemMapper;
 import com.auction.result.PageResult;
 import com.auction.service.AuditItemService;
+import com.auction.service.UserWalletService;
 import com.auction.vo.AdminItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -29,6 +30,11 @@ public class AuditItemServiceImpl implements AuditItemService {
 
     @Autowired
     private ItemMapper itemMapper;
+    @Autowired
+    private UserWalletService userWalletService;
+
+
+
     /**
      * 分页查询商品
      * @param adminItemPageQueryDTO
@@ -142,7 +148,7 @@ public class AuditItemServiceImpl implements AuditItemService {
         itemMapper.update(null, updateWrapper);
         //竞拍中的商品要退还保证金
         if (ItemStatus.AUCTIONING.name().equals(item.getStatus())){
-            //TODO: 退还保证金
+            userWalletService.refundItemDeposits(id, null, "商品被管理员强制下架");
         }
     }
 

@@ -23,7 +23,7 @@ export const updateUserProfile = (data) => userHttp.put('/user/user/profile', da
 export const updateUserPassword = (data) => userHttp.put('/user/user/password', data)
 
 // 模拟钱包接口
-export const getMyWallet = () => userHttp.get('/user/wallet/me')
+export const getMyWallet = () => userHttp.get('/user/wallet/balance')
 export const rechargeWallet = (data) => userHttp.post('/user/wallet/recharge', data)
 export const pageWalletLedgers = (params) => userHttp.get('/user/wallet/ledgers', { params })
 
@@ -32,7 +32,7 @@ export const pageMarketItems = (params) => userHttp.get('/user/item/page', { par
 export const getItemDetail = (id) => userHttp.get(`/user/item/${id}`)
 export const publishItem = (data) => userHttp.post('/user/item', data)
 export const updateItem = (data) => userHttp.put('/user/item', data)
-export const closeMyItem = (id) => userHttp.put(`/user/item/${id}/close`)
+export const closeMyItem = (id) => userHttp.put(`/user/item/close/${id}`)
 export const pageMyItems = (params) => userHttp.get('/user/item/my/page', { params })
 
 // 限时竞价拍卖接口

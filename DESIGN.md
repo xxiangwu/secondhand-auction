@@ -66,7 +66,7 @@ PENDING_PAY（待支付：一口价 15 分钟，竞拍中标单 24 小时）
 - **接口清单**：
   - `POST /user/user/register`：校验用户名/手机号唯一，使用 `PasswordEncoder`（BCrypt）加密入库，**同一事务内**自动初始化一条 `user_wallet` 记录（余额 `0.00`）
   - `POST /user/user/login`：校验密码，调用 `JwtUtil.generateToken()` 返回 JWT
-  - `GET /user/wallet/me`：查询当前用户可用余额与冻结余额
+  - `GET /user/wallet/balance`：查询当前用户可用余额与冻结余额
   - `POST /user/wallet/recharge`：模拟充值（`available_balance += amount`），同步写入 `wallet_ledger`（`biz_type = RECHARGE`）
   - `GET /user/wallet/ledgers`：分页查询个人资金流水
 - **资金流水记账规则**：每次余额变动都在同一事务里写一条流水。`amount` 记业务金额（始终为正数），`available_change` / `frozen_change` 分别记可用余额、冻结余额的带符号变动，`*_balance_after` 记变动后的余额快照。

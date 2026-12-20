@@ -37,4 +37,112 @@
     LEFT JOIN sys_user u ON i.seller_id = u.id
     WHERE i.id = #{id} and i.deleted = 0
     </select>
+    <select id="itemPageQuery" resultType="com.auction.vo.ItemPageQueryVO">
+        SELECT i.id,
+            i.seller_id AS sellerId,
+            u.nickname AS sellerNickname,
+            i.title,
+            i.category_id AS categoryId,
+            c.name AS categoryName,
+            i.description,
+            i.cover_image_url AS coverImageUrl,
+            i.sale_mode AS saleMode,
+            i.status,
+            i.fixed_price AS fixedPrice,
+            i.stock,
+            i.start_price AS startPrice,
+            i.bid_increment AS bidIncrement,
+            i.deposit_amount AS depositAmount,
+            i.auction_duration_minutes AS auctionDurationMinutes,
+            i.current_bid_price AS currentBidPrice,
+            CASE WHEN b.nickname IS NOT NULL THEN CONCAT(LEFT(b.nickname, 1), '***') END AS currentBidderNickname,
+            i.bid_count AS bidCount,
+            i.auction_start_time AS auctionStartTime,
+            i.auction_end_time AS auctionEndTime,
+            i.extend_count AS extendCount,
+            i.create_time AS createTime,
+            i.update_time AS updateTime
+        FROM item i
+        LEFT JOIN category c ON i.category_id = c.id
+        LEFT JOIN sys_user u ON i.seller_id = u.id
+        LEFT JOIN sys_user b ON i.current_bidder_id = b.id
+        <where>
+            i.deleted = 0
+            <if test="itemPageQueryDTO.saleMode != null">AND i.sale_mode = #{itemPageQueryDTO.saleMode}</if>
+            <if test="itemPageQueryDTO.categoryId != null">AND i.category_id = #{itemPageQueryDTO.categoryId}</if>
+            <if test="itemPageQueryDTO.keyword != null and itemPageQueryDTO.keyword != ''">AND i.title LIKE CONCAT('%', #{itemPageQueryDTO.keyword}, '%')</if>
+            <choose>
+                <when test="itemPageQueryDTO.status != null and itemPageQueryDTO.status != ''">AND i.status = #{itemPageQueryDTO.status}</when>
+                <otherwise> AND i.status IN ('ON_SALE', 'AUCTIONING')</otherwise>
+            </choose>
+        </where>
+        ORDER BY i.create_time DESC
+    </select>
+    <select id="getById" resultType="com.auction.vo.ItemPageQueryVO">
+        SELECT i.id,
+            i.seller_id AS sellerId,
+            u.nickname AS sellerNickname,
+            i.title,
+            i.category_id AS categoryId,
+            c.name AS categoryName,
+            i.description,
+            i.cover_image_url AS coverImageUrl,
+            i.sale_mode AS saleMode,
+            i.status,
+            i.fixed_price AS fixedPrice,
+            i.stock,
+            i.start_price AS startPrice,
+            i.bid_increment,
+            i.deposit_amount AS depositAmount,
+            i.auction_duration_minutes AS auctionDurationMinutes,
+            i.current_bid_price AS currentBidPrice,
+            CASE WHEN b.nickname IS NOT NULL THEN CONCAT(LEFT(b.nickname, 1), '***') END AS currentBidderNickname,
+            i.bid_count AS bidCount,
+            i.auction_start_time AS auctionStartTime,
+            i.auction_end_time AS auctionEndTime,
+            i.extend_count AS extendCount,
+            i.create_time AS createTime,
+            i.update_time AS updateTime
+        FROM item i
+        LEFT JOIN category c ON i.category_id = c.id
+        LEFT JOIN sys_user u ON i.seller_id = u.id
+        LEFT JOIN sys_user b ON i.current_bidder_id = b.id
+        WHERE i.id = #{id} AND i.deleted = 0
+ </select>
+    <select id="myPage" resultType="com.auction.vo.UserItemPageQueryVO">
+        SELECT i.id,
+            i.seller_id AS sellerId,
+            u.nickname AS sellerNickname,
+            i.title,
+            i.category_id AS categoryId,
+            c.name AS categoryName,
+            i.description,
+            i.cover_image_url AS coverImageUrl,
+            i.sale_mode AS saleMode,
+            i.status,
+            i.fixed_price AS fixedPrice,
+            i.stock,
+            i.start_price AS startPrice,
+            i.bid_increment AS bidIncrement,
+            i.deposit_amount AS depositAmount,
+            i.auction_duration_minutes AS auctionDurationMinutes,
+            i.current_bid_price AS currentBidPrice,
+            i.current_bidder_id AS currentBidderId,
+            i.bid_count AS bidCount,
+            i.auction_start_time AS auctionStartTime,
+            i.auction_end_time AS auctionEndTime,
+            i.audit_remark AS auditRemark,
+            i.extend_count AS extendCount,
+            i.create_time AS createTime,
+            i.update_time AS updateTime
+        FROM item i
+        LEFT JOIN category c ON i.category_id = c.id
+        LEFT JOIN sys_user u ON i.seller_id = u.id
+        <where>
+            i.deleted = 0 and i.seller_id = #{sellerId}
+            <if test="userItemPageQueryDTO.status != null and userItemPageQueryDTO.status != ''">AND i.status = #{userItemPageQueryDTO.status}</if>
+            <if test="userItemPageQueryDTO.saleMode != null">AND i.sale_mode = #{userItemPageQueryDTO.saleMode}</if>
+        </where>
+        order by i.create_time DESC
+    </select>
 </mapper>

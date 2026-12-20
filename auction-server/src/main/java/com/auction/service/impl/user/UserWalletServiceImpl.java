@@ -4,11 +4,14 @@ import com.auction.constant.MessageConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.LedgerPageQueryDTO;
 import com.auction.dto.RechargeDTO;
+import com.auction.entity.AuctionDeposit;
 import com.auction.entity.UserWallet;
 import com.auction.entity.WalletLedger;
+import com.auction.enumeration.DepositStatus;
 import com.auction.enumeration.LedgerBizType;
 import com.auction.enumeration.ResultCode;
 import com.auction.exception.BusinessException;
+import com.auction.mapper.AuctionDepositMapper;
 import com.auction.mapper.UserWalletMapper;
 import com.auction.mapper.WalletLedgerMapper;
 import com.auction.result.PageResult;
@@ -26,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,6 +41,9 @@ public class UserWalletServiceImpl implements UserWalletService {
     private UserWalletMapper userWalletMapper;
     @Autowired
     private WalletLedgerMapper walletLedgerMapper;
+
+    @Autowired
+    private AuctionDepositMapper auctionDepositMapper;
 
 
     /**
@@ -97,7 +104,7 @@ public class UserWalletServiceImpl implements UserWalletService {
                 .build();
         walletLedgerMapper.insert(ledger);
         return RechargeVO.builder()
-                .availableBalance(userWallet.getAvailableBalance())
+                .availableBalance(newAvailableBalance)
                 .frozenBalance(userWallet.getFrozenBalance())
                 .build();
     }
@@ -125,4 +132,63 @@ public class UserWalletServiceImpl implements UserWalletService {
         }).toList();
         return new PageResult<>(page.getTotal(), records);
     }
+
+
+    /**
+     * 退还商品保证金
+     * @param itemId
+     * @param excludeUserId
+     * @param remark
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refundItemDeposits(Long itemId, Long excludeUserId, String remark) {
+        // 1. 查出该商品下所有冻结中的保证金（按 userId 升序防死锁）
+        List<AuctionDeposit> deposits = auctionDepositMapper.selectList(
+                new LambdaQueryWrapper<AuctionDeposit>()
+                        .eq(AuctionDeposit::getItemId, itemId)
+                        .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
+                        .ne(excludeUserId != null, AuctionDeposit::getUserId, excludeUserId)
+                        .orderByAsc(AuctionDeposit::getUserId)
+        );
+        LocalDateTime now = LocalDateTime.now();
+        for (AuctionDeposit deposit : deposits) {
+            // 2. CAS 把保证金状态从 FROZEN 改为 REFUNDED（防重复退还）
+            int rows = auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
+                    .eq(AuctionDeposit::getId, deposit.getId())
+                    .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
+                    .set(AuctionDeposit::getStatus, DepositStatus.REFUNDED.name())
+                    .set(AuctionDeposit::getRefundTime, now));
+            if (rows == 0) {
+                continue; // 已经被别的流程退过了，跳过
+            }
+            // 3. 悲观锁锁住该用户的钱包，冻结余额减少、可用余额增加
+            UserWallet wallet = userWalletMapper.selectOne(new LambdaQueryWrapper<UserWallet>()
+                    .eq(UserWallet::getUserId, deposit.getUserId())
+                    .last("FOR UPDATE"));
+            BigDecimal amount = deposit.getAmount();
+            BigDecimal newAvailable = wallet.getAvailableBalance().add(amount);
+            BigDecimal newFrozen = wallet.getFrozenBalance().subtract(amount);
+            userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                    .eq(UserWallet::getUserId, deposit.getUserId())
+                    .set(UserWallet::getAvailableBalance, newAvailable)
+                    .set(UserWallet::getFrozenBalance, newFrozen));
+            // 4. 写资金流水（严格对照 DESIGN.md 记账规则）
+            WalletLedger ledger = WalletLedger.builder()
+                    .userId(deposit.getUserId())
+                    .bizNo(deposit.getDepositNo())
+                    .bizType(LedgerBizType.UNFREEZE_REFUND.name())
+                    .amount(amount)
+                    .availableChange(amount)          // 可用 +amount
+                    .frozenChange(amount.negate())    // 冻结 -amount
+                    .availableBalanceAfter(newAvailable)
+                    .frozenBalanceAfter(newFrozen)
+                    .remark(remark)
+                    .build();
+            walletLedgerMapper.insert(ledger);
+        }
+    }
+
+
+
 }

@@ -34,4 +34,16 @@ public final class MessageConstants {
     public static final String RECHARGE_AMOUNT_INVALID = "充值金额必须大于0且最多保留两位小数";
 
     public static final String WALLET_ACCOUNT_NOT_EXIST = "钱包账户不存在";
+
+
+    public static final String INVALID_TITLE = "商品标题错误";
+    public static final String INVALID_COVER_IMAGE_URL = "商品封面图片错误";
+
+    public static final String INVALID_FIXED_PRICE = "一口价价格错误";
+
+    public static final String INVALID_STOCK = "库存错误";
+
+     public static final String INVALID_START_AUCTION_PRICE = "起拍价格错误";
+     public static final String INVALID_DEPOSIT_AMOUNT = "保证金错误";
+     public static final String INVALID_BID_INCREMENT = "加价幅度错误";
 }
