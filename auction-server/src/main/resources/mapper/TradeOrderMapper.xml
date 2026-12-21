@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auction.mapper.TradeOrderMapper">
+    <sql id="orderColumns">
+       o.id, o.order_no, o.item_id,
+       i.title AS item_title,
+       i.cover_image_url AS item_cover_image_url,
+       o.seller_id, o.buyer_id, o.sale_mode,
+       o.total_amount, o.deposit_deducted, o.payable_amount,
+       o.status, o.shipping_address, o.tracking_no,
+       o.pay_expire_time, o.ship_expire_time, o.confirm_expire_time,
+       o.pay_time, o.ship_time, o.complete_time,
+       o.cancel_time, o.cancel_reason,
+       o.create_time, o.update_time
+   </sql>
+    <select id="page" resultType="com.auction.vo.OrderVO">
+        SELECT <include refid="orderColumns"/>
+        FROM trade_order o
+        LEFT JOIN item i ON o.item_id = i.id
+        <where>
+            <if test="orderPageQueryDTO.orderNo != null and orderPageQueryDTO.orderNo != ''">
+                AND o.order_no LIKE CONCAT('%', #{orderPageQueryDTO.orderNo}, '%')
+            </if>
+            <if test="orderPageQueryDTO.saleMode != null">
+                AND o.sale_mode = #{orderPageQueryDTO.saleMode}
+            </if>
+            <if test="orderPageQueryDTO.status != null and orderPageQueryDTO.status != ''">
+                AND o.status = #{orderPageQueryDTO.status}
+            </if>
+            <if test="orderPageQueryDTO.beginTime != null">
+                AND o.create_time &gt;= #{orderPageQueryDTO.beginTime}
+            </if>
+            <if test="orderPageQueryDTO.endTime != null">
+                AND o.create_time &lt;= #{orderPageQueryDTO.endTime}
+            </if>
+        </where>
+        ORDER BY o.create_time DESC
+    </select>
+    <select id="getByOrderNo" resultType="com.auction.vo.OrderVO">
+        SELECT <include refid="orderColumns"/>
+        FROM trade_order o
+        LEFT JOIN item i ON o.item_id = i.id
+        where o.order_no = #{orderNo}
+        ORDER BY o.create_time DESC
+    </select>
+</mapper>

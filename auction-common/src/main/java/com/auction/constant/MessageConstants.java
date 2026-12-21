@@ -46,4 +46,6 @@ public final class MessageConstants {
      public static final String INVALID_START_AUCTION_PRICE = "起拍价格错误";
      public static final String INVALID_DEPOSIT_AMOUNT = "保证金错误";
      public static final String INVALID_BID_INCREMENT = "加价幅度错误";
+
+
 }
