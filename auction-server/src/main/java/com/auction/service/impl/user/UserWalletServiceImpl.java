@@ -10,6 +10,7 @@ import com.auction.entity.WalletLedger;
 import com.auction.enumeration.DepositStatus;
 import com.auction.enumeration.LedgerBizType;
 import com.auction.enumeration.ResultCode;
+import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.AuctionDepositMapper;
 import com.auction.mapper.UserWalletMapper;
@@ -166,7 +167,15 @@ public class UserWalletServiceImpl implements UserWalletService {
             UserWallet wallet = userWalletMapper.selectOne(new LambdaQueryWrapper<UserWallet>()
                     .eq(UserWallet::getUserId, deposit.getUserId())
                     .last("FOR UPDATE"));
+            if (wallet == null) {
+                throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+            }
+
+            // 2. 校验可用余额是否足够
             BigDecimal amount = deposit.getAmount();
+            if (wallet.getAvailableBalance().compareTo(amount) < 0) {
+                throw new BusinessException(ResultCode.WALLET_INSUFFICIENT_BALANCE);
+            }
             BigDecimal newAvailable = wallet.getAvailableBalance().add(amount);
             BigDecimal newFrozen = wallet.getFrozenBalance().subtract(amount);
             userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
@@ -229,6 +238,183 @@ public class UserWalletServiceImpl implements UserWalletService {
         walletLedgerMapper.insert(ledger);
     }
 
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void payOrder(Long buyerId, Long itemId, String orderNo,
+                         BigDecimal depositDeducted, BigDecimal payableAmount) {
+        // 1. 悲观锁锁住买家钱包
+        UserWallet wallet = userWalletMapper.selectOne(
+                new LambdaQueryWrapper<UserWallet>()
+                        .eq(UserWallet::getUserId, buyerId)
+                        .last("FOR UPDATE"));
+        if (wallet == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+        }
+        BigDecimal currentAvailable = wallet.getAvailableBalance();
+        BigDecimal currentFrozen = wallet.getFrozenBalance();
+        // 2. 竞拍中标单：先把冻结的保证金抵扣货款（FROZEN -> DEDUCTED，写 DEDUCT_DEPOSIT 流水）
+        if (depositDeducted != null && depositDeducted.compareTo(BigDecimal.ZERO) > 0) {
+            int depRows = auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
+                    .eq(AuctionDeposit::getItemId, itemId)
+                    .eq(AuctionDeposit::getUserId, buyerId)
+                    .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
+                    .set(AuctionDeposit::getStatus, DepositStatus.DEDUCTED.name()));
+            if (depRows == 0) {
+                throw new BusinessException(ResultCode.CONFLICT, MessageConstants.DEPOSIT_STATUS_INVALID);
+            }
+            if (currentFrozen.compareTo(depositDeducted) < 0) {
+                throw new BusinessException(ResultCode.CONFLICT, MessageConstants.FROZEN_BALANCE_INSUFFICIENT);
+            }
+            currentFrozen = currentFrozen.subtract(depositDeducted);
+            walletLedgerMapper.insert(WalletLedger.builder()
+                    .userId(buyerId)
+                    .bizNo(orderNo)
+                    .bizType(LedgerBizType.DEDUCT_DEPOSIT.name())
+                    .amount(depositDeducted)
+                    .availableChange(BigDecimal.ZERO)
+                    .frozenChange(depositDeducted.negate())   // 冻结 -depositDeducted
+                    .availableBalanceAfter(currentAvailable)
+                    .frozenBalanceAfter(currentFrozen)
+                    .remark("竞拍保证金抵扣货款")
+                    .build());
+        }
+        // 3. 扣除应付货款/尾款（若保证金刚好等于中标价，payableAmount == 0，则无需再扣可用余额）
+        if (payableAmount != null && payableAmount.compareTo(BigDecimal.ZERO) > 0) {
+            if (currentAvailable.compareTo(payableAmount) < 0) {
+                throw new BusinessException(ResultCode.WALLET_INSUFFICIENT_BALANCE);
+            }
+            currentAvailable = currentAvailable.subtract(payableAmount);
+            walletLedgerMapper.insert(WalletLedger.builder()
+                    .userId(buyerId)
+                    .bizNo(orderNo)
+                    .bizType(LedgerBizType.PAY_ORDER.name())
+                    .amount(payableAmount)
+                    .availableChange(payableAmount.negate())  // 可用 -payableAmount
+                    .frozenChange(BigDecimal.ZERO)
+                    .availableBalanceAfter(currentAvailable)
+                    .frozenBalanceAfter(currentFrozen)
+                    .remark("支付订单货款")
+                    .build());
+        }
+        // 4. 一次性把最新可用/冻结余额写回钱包
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, buyerId)
+                .set(UserWallet::getAvailableBalance, currentAvailable)
+                .set(UserWallet::getFrozenBalance, currentFrozen));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void forfeitDepositToSeller(Long buyerId, Long sellerId, Long itemId,
+                                       String orderNo, BigDecimal depositAmount) {
+        if (depositAmount == null || depositAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        // 1. CAS 将保证金从 FROZEN 改为 FORFEITED（防重复罚没）
+        int depRows = auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
+                .eq(AuctionDeposit::getItemId, itemId)
+                .eq(AuctionDeposit::getUserId, buyerId)
+                .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
+                .set(AuctionDeposit::getStatus, DepositStatus.FORFEITED.name()));
+        if (depRows == 0) {
+            throw new BusinessException(ResultCode.CONFLICT);
+        }
+        // 2. 按 userId 升序悲观锁锁住买卖双方钱包（防死锁）
+        Long firstUserId = Math.min(buyerId, sellerId);
+        Long secondUserId = Math.max(buyerId, sellerId);
+        UserWallet firstWallet = userWalletMapper.selectOne(
+                new LambdaQueryWrapper<UserWallet>().eq(UserWallet::getUserId, firstUserId).last("FOR UPDATE"));
+        UserWallet secondWallet = userWalletMapper.selectOne(
+                new LambdaQueryWrapper<UserWallet>().eq(UserWallet::getUserId, secondUserId).last("FOR UPDATE"));
+        UserWallet buyerWallet = buyerId.equals(firstUserId) ? firstWallet : secondWallet;
+        UserWallet sellerWallet = sellerId.equals(firstUserId) ? firstWallet : secondWallet;
+        if (buyerWallet == null || sellerWallet == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+        }
+        if (buyerWallet.getFrozenBalance().compareTo(depositAmount) < 0) {
+            throw new BusinessException(ResultCode.CONFLICT);
+        }
+        // 3. 扣除买家冻结余额 + 写 FORFEIT_DEPOSIT 流水
+        BigDecimal buyerNewFrozen = buyerWallet.getFrozenBalance().subtract(depositAmount);
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, buyerId)
+                .set(UserWallet::getFrozenBalance, buyerNewFrozen));
+        walletLedgerMapper.insert(WalletLedger.builder()
+                .userId(buyerId)
+                .bizNo(orderNo)
+                .bizType(LedgerBizType.FORFEIT_DEPOSIT.name())
+                .amount(depositAmount)
+                .availableChange(BigDecimal.ZERO)
+                .frozenChange(depositAmount.negate())      // 买家冻结 -amount
+                .availableBalanceAfter(buyerWallet.getAvailableBalance())
+                .frozenBalanceAfter(buyerNewFrozen)
+                .remark("竞拍中标违约，保证金已罚没")
+                .build());
+
+        // 4. 增加卖家可用余额 + 写 COMPENSATE_SELLER 流水
+        BigDecimal sellerNewAvailable = sellerWallet.getAvailableBalance().add(depositAmount);
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, sellerId)
+                .set(UserWallet::getAvailableBalance, sellerNewAvailable));
+        walletLedgerMapper.insert(WalletLedger.builder()
+                .userId(sellerId)
+                .bizNo(orderNo)
+                .bizType(LedgerBizType.COMPENSATE_SELLER.name())
+                .amount(depositAmount)
+                .availableChange(depositAmount)            // 卖家可用 +amount
+                .frozenChange(BigDecimal.ZERO)
+                .availableBalanceAfter(sellerNewAvailable)
+                .frozenBalanceAfter(sellerWallet.getFrozenBalance())
+                .remark("买家竞拍违约，收到保证金赔付")
+                .build());
+    }
+
+    /**
+     * 卖家超时未发货退还买家totalAmount
+     * @param itemId
+     * @param buyerId
+     * @param remark
+     */
+    @Override
+    @Transactional
+    public void refundItemTotalAmount(Long buyerId, Long itemId, String orderNo,
+                                      Integer saleMode, BigDecimal totalAmount, String remark) {
+        // 1. 竞拍单：把已抵扣的保证金状态改为 REFUNDED（钱已经合在 totalAmount 里下面一起退）
+        if (SaleMode.AUCTION.getCode()==(saleMode)) {
+            auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
+                    .eq(AuctionDeposit::getItemId, itemId)
+                    .eq(AuctionDeposit::getUserId, buyerId)
+                    .eq(AuctionDeposit::getStatus, DepositStatus.DEDUCTED.name())
+                    .set(AuctionDeposit::getStatus, DepositStatus.REFUNDED.name())
+                    .set(AuctionDeposit::getRefundTime, LocalDateTime.now()));
+        }
+        // 2. 悲观锁锁住买家钱包，可用余额全额退还 totalAmount
+        UserWallet wallet = userWalletMapper.selectOne(
+                new LambdaQueryWrapper<UserWallet>()
+                        .eq(UserWallet::getUserId, buyerId)
+                        .last("FOR UPDATE"));
+        if (wallet == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+        }
+        BigDecimal newAvailable = wallet.getAvailableBalance().add(totalAmount);
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, buyerId)
+                .set(UserWallet::getAvailableBalance, newAvailable));
+        // 3. 写 ORDER_REFUND 资金流水
+        walletLedgerMapper.insert(WalletLedger.builder()
+                .userId(buyerId)
+                .bizNo(orderNo)
+                .bizType(LedgerBizType.ORDER_REFUND.name())
+                .amount(totalAmount)
+                .availableChange(totalAmount)      // 可用 +totalAmount
+                .frozenChange(BigDecimal.ZERO)
+                .availableBalanceAfter(newAvailable)
+                .frozenBalanceAfter(wallet.getFrozenBalance())
+                .remark(remark)
+                .build());
+
+    }
 
 
 }

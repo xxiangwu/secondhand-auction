@@ -41,7 +41,7 @@ public class UserController {
      */
     @Operation(summary = "用户注册")
     @PostMapping("/register")
-    public Result<Long> register(@RequestBody UserDTO userDTO){
+    public Result<Long> register(@Valid@RequestBody UserDTO userDTO){
         return Result.success(userService.save(userDTO));
     }
 

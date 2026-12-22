@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 
@@ -45,6 +46,9 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public Long save(UserDTO userDTO) {
+        if (!StringUtils.hasText(userDTO.getPassword())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "密码不能为空");
+        }
         //判断用户是否存在
         if (sysUserMapper.exists(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, userDTO.getUsername()).or().eq(SysUser::getPhone, userDTO.getPhone()))) {
             throw new BusinessException(ResultCode.USER_ALREADY_EXISTS, MessageConstants.USER_ALREADY_EXISTS);

@@ -23,4 +23,10 @@ public interface UserWalletService {
 
     void freezeDeposit(Long userId, String depositNo, BigDecimal amount, String remark);
 
+    void payOrder(Long buyerId, Long itemId, String orderNo, BigDecimal depositDeducted, BigDecimal payableAmount);
+
+    void forfeitDepositToSeller(Long buyerId, Long sellerId, Long itemId, String orderNo, BigDecimal depositAmount);
+
+    void refundItemTotalAmount(Long buyerId, Long itemId, String orderNo,
+                               Integer saleMode, BigDecimal totalAmount, String remark);
 }

@@ -51,5 +51,15 @@ public final class MessageConstants {
 
      public static final String INVALID_BID_AMOUNT = "出价金额不合法（需大于0且最多两位小数）";
 
+     public static final String CANNOT_BUY_OWN_AUCTION = "不能购买自己发布的商品";
+
+     public static final String ORDER_STATUS_NOT_ALLOW_PAY = "订单当前状态不允许支付";
+
+     public static final String DEPOSIT_STATUS_INVALID = "保证金状态异常，无法抵扣";
+
+     public static final String FROZEN_BALANCE_INSUFFICIENT = "冻结余额不足，无法抵扣货款";
+
+     public static final String ORDER_STATUS_NOT_ALLOW_CANCEL = "订单当前状态不允许取消";
+
 
 }

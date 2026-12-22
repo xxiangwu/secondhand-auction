@@ -23,5 +23,5 @@ public interface TradeOrderStrategy {
      * @param buyerId 买家/中标人ID
      * @return 生成的统一交易订单
      */
-    TradeOrder createOrder(Item item, Long buyerId);
+    TradeOrder createOrder(Item item, Long buyerId, String shippingAddress);
 }

@@ -60,7 +60,8 @@ public class AuctionServiceImpl implements AuctionService {
     @Transactional
     public AuctionDepositVO payDeposit(Long itemId) {
         // 1. 查询商品并校验竞拍状态、结拍时间、非卖家本人
-        Item item = itemMapper.selectById(itemId);
+        Item item = itemMapper.selectOne(
+                new LambdaQueryWrapper<Item>().eq(Item::getId, itemId).last("FOR UPDATE"));
         validateAuctionItemStatus(item);
         Long userId = UserContext.getCurrentUserId();
         Long exists = auctionDepositMapper.selectCount(

@@ -14,6 +14,7 @@ import com.auction.vo.BidPageQueryVO;
 import com.auction.vo.UserDepositVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,7 +53,7 @@ public class AuctionController {
     @Operation(summary = "买家提交竞拍出价")
     @PostMapping("/{itemId}/bid")
     @RequireRole(UserRole.USER)
-    public Result<AuctionBidVO> bid(@PathVariable Long itemId, @RequestBody AuctionBidDTO auctionBidDTO) {
+    public Result<AuctionBidVO> bid(@PathVariable Long itemId, @Valid @RequestBody AuctionBidDTO auctionBidDTO) {
         AuctionBidVO auctionBidVO = auctionService.bid(itemId, auctionBidDTO);
 
         return Result.success(auctionBidVO);

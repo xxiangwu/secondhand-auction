@@ -16,7 +16,7 @@
         LEFT JOIN item i ON d.item_id = i.id
         <where>
             d.user_id = #{userId}
-            <if test="userDepositPageQueryDTO.status != null and userDepositPageQueryDTO.status() != ''">
+            <if test="userDepositPageQueryDTO.status != null and userDepositPageQueryDTO.status != ''">
                 AND d.status = #{userDepositPageQueryDTO.status}
             </if>
         </where>
