@@ -189,6 +189,46 @@ public class UserWalletServiceImpl implements UserWalletService {
         }
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void freezeDeposit(Long userId, String depositNo, BigDecimal amount, String remark) {
+        // 1. 悲观锁锁住用户钱包行
+        UserWallet wallet = userWalletMapper.selectOne(
+                new LambdaQueryWrapper<UserWallet>()
+                        .eq(UserWallet::getUserId, userId)
+                        .last("FOR UPDATE"));
+        if (wallet == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+        }
+
+        // 2. 校验可用余额是否足够
+        if (wallet.getAvailableBalance().compareTo(amount) < 0) {
+            throw new BusinessException(ResultCode.WALLET_INSUFFICIENT_BALANCE);
+        }
+
+        // 3. 可用减少，冻结增加
+        BigDecimal newAvailable = wallet.getAvailableBalance().subtract(amount);
+        BigDecimal newFrozen = wallet.getFrozenBalance().add(amount);
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, userId)
+                .set(UserWallet::getAvailableBalance, newAvailable)
+                .set(UserWallet::getFrozenBalance, newFrozen));
+
+        // 4. 写 FREEZE_DEPOSIT 资金流水
+        WalletLedger ledger = WalletLedger.builder()
+                .userId(userId)
+                .bizNo(depositNo)
+                .bizType(LedgerBizType.FREEZE_DEPOSIT.name())
+                .amount(amount)
+                .availableChange(amount.negate())   // 可用 -amount
+                .frozenChange(amount)               // 冻结 +amount
+                .availableBalanceAfter(newAvailable)
+                .frozenBalanceAfter(newFrozen)
+                .remark(remark)
+                .build();
+        walletLedgerMapper.insert(ledger);
+    }
+
 
 
 }

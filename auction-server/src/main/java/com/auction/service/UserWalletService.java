@@ -7,6 +7,8 @@ import com.auction.vo.LedgerPageQueryVO;
 import com.auction.vo.RechargeVO;
 import com.auction.vo.UserWalletVO;
 
+import java.math.BigDecimal;
+
 public interface UserWalletService {
 
 
@@ -18,5 +20,7 @@ public interface UserWalletService {
     PageResult<LedgerPageQueryVO> page(LedgerPageQueryDTO ledgerPageQueryDTO);
 
     void refundItemDeposits(Long itemId, Long excludeUserId, String remark);
+
+    void freezeDeposit(Long userId, String depositNo, BigDecimal amount, String remark);
 
 }

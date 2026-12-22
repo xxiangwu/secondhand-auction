@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.auction.mapper.AuctionDepositMapper">
+
+    <select id="myDeposits" resultType="com.auction.vo.UserDepositVO">
+        SELECT d.id,
+            d.deposit_no,
+            d.item_id,
+            i.title AS item_title,
+            d.amount,
+            d.status,
+            d.refund_time,
+            d.create_time
+        FROM auction_deposit d
+        LEFT JOIN item i ON d.item_id = i.id
+        <where>
+            d.user_id = #{userId}
+            <if test="userDepositPageQueryDTO.status != null and userDepositPageQueryDTO.status() != ''">
+                AND d.status = #{userDepositPageQueryDTO.status}
+            </if>
+        </where>
+        ORDER BY d.create_time DESC
+    </select>
+</mapper>

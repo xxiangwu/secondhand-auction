@@ -47,5 +47,9 @@ public final class MessageConstants {
      public static final String INVALID_DEPOSIT_AMOUNT = "保证金错误";
      public static final String INVALID_BID_INCREMENT = "加价幅度错误";
 
+     public static final String DEPOSIT_ALREADY_PAID = "您已缴纳过该商品的保证金";
+
+     public static final String INVALID_BID_AMOUNT = "出价金额不合法（需大于0且最多两位小数）";
+
 
 }
