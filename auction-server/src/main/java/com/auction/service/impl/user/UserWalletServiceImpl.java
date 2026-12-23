@@ -124,7 +124,7 @@ public class UserWalletServiceImpl implements UserWalletService {
                 .eq(WalletLedger::getUserId, userId)
                 .eq(StringUtils.hasText(ledgerPageQueryDTO.getBizType()), WalletLedger::getBizType, ledgerPageQueryDTO.getBizType())
                 .orderByDesc(WalletLedger::getCreateTime)
-                .orderByAsc(WalletLedger::getId);
+                .orderByDesc(WalletLedger::getId);
         walletLedgerMapper.selectPage(page, queryWrapper);
         List<LedgerPageQueryVO> records = page.getRecords().stream().map(walletLedger -> {
             LedgerPageQueryVO ledgerPageQueryVO = new LedgerPageQueryVO();
@@ -171,10 +171,10 @@ public class UserWalletServiceImpl implements UserWalletService {
                 throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
             }
 
-            // 2. 校验可用余额是否足够
+            // 2. 校验冻结余额是否足够
             BigDecimal amount = deposit.getAmount();
-            if (wallet.getAvailableBalance().compareTo(amount) < 0) {
-                throw new BusinessException(ResultCode.WALLET_INSUFFICIENT_BALANCE);
+            if (wallet.getFrozenBalance().compareTo(amount) < 0) {
+                throw new BusinessException(ResultCode.CONFLICT, MessageConstants.FROZEN_BALANCE_INSUFFICIENT);
             }
             BigDecimal newAvailable = wallet.getAvailableBalance().add(amount);
             BigDecimal newFrozen = wallet.getFrozenBalance().subtract(amount);
@@ -182,7 +182,7 @@ public class UserWalletServiceImpl implements UserWalletService {
                     .eq(UserWallet::getUserId, deposit.getUserId())
                     .set(UserWallet::getAvailableBalance, newAvailable)
                     .set(UserWallet::getFrozenBalance, newFrozen));
-            // 4. 写资金流水（严格对照 DESIGN.md 记账规则）
+            // 4. 写资金流水
             WalletLedger ledger = WalletLedger.builder()
                     .userId(deposit.getUserId())
                     .bizNo(deposit.getDepositNo())
@@ -381,7 +381,7 @@ public class UserWalletServiceImpl implements UserWalletService {
     public void refundItemTotalAmount(Long buyerId, Long itemId, String orderNo,
                                       Integer saleMode, BigDecimal totalAmount, String remark) {
         // 1. 竞拍单：把已抵扣的保证金状态改为 REFUNDED（钱已经合在 totalAmount 里下面一起退）
-        if (SaleMode.AUCTION.getCode()==(saleMode)) {
+        if (SaleMode.fromCode(saleMode) == SaleMode.AUCTION) {
             auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
                     .eq(AuctionDeposit::getItemId, itemId)
                     .eq(AuctionDeposit::getUserId, buyerId)
@@ -414,6 +414,36 @@ public class UserWalletServiceImpl implements UserWalletService {
                 .remark(remark)
                 .build());
 
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void settleSeller(Long sellerId, String orderNo, BigDecimal totalAmount, String remark) {
+        // 1. 悲观锁锁住卖家钱包
+        UserWallet wallet = userWalletMapper.selectOne(
+                new LambdaQueryWrapper<UserWallet>()
+                        .eq(UserWallet::getUserId, sellerId)
+                        .last("FOR UPDATE"));
+        if (wallet == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+        }
+        // 2. 卖家可用余额 +totalAmount
+        BigDecimal newAvailable = wallet.getAvailableBalance().add(totalAmount);
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, sellerId)
+                .set(UserWallet::getAvailableBalance, newAvailable));
+        // 3. 写 SETTLE_SELLER 资金流水
+        walletLedgerMapper.insert(WalletLedger.builder()
+                .userId(sellerId)
+                .bizNo(orderNo)
+                .bizType(LedgerBizType.SETTLE_SELLER.name())
+                .amount(totalAmount)
+                .availableChange(totalAmount)      // 卖家可用 +totalAmount
+                .frozenChange(BigDecimal.ZERO)
+                .availableBalanceAfter(newAvailable)
+                .frozenBalanceAfter(wallet.getFrozenBalance())
+                .remark(remark)
+                .build());
     }
 
 

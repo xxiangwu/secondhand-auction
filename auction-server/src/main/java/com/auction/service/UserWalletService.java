@@ -29,4 +29,6 @@ public interface UserWalletService {
 
     void refundItemTotalAmount(Long buyerId, Long itemId, String orderNo,
                                Integer saleMode, BigDecimal totalAmount, String remark);
+
+    void settleSeller(Long sellerId, String orderNo, BigDecimal totalAmount, String remark);
 }

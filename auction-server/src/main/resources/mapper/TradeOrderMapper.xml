@@ -44,4 +44,26 @@
         where o.order_no = #{orderNo}
         ORDER BY o.create_time DESC
     </select>
+    <select id="userPage" resultType="com.auction.vo.OrderVO">
+         SELECT <include refid="orderColumns"/>
+    FROM trade_order o
+    LEFT JOIN item i ON o.item_id = i.id
+    <where>
+        <choose>
+            <when test="userOrderPageQueryDTO.roleType == 'SELLER'">
+                AND o.seller_id = #{userId}
+            </when>
+            <otherwise>
+                AND o.buyer_id = #{userId}
+            </otherwise>
+        </choose>
+        <if test="userOrderPageQueryDTO.status != null and userOrderPageQueryDTO.status != ''">
+            AND o.status = #{userOrderPageQueryDTO.status}
+        </if>
+        <if test="userOrderPageQueryDTO.saleMode != null">
+            AND o.sale_mode = #{userOrderPageQueryDTO.saleMode}
+        </if>
+    </where>
+    ORDER BY o.create_time DESC
+ </select>
 </mapper>

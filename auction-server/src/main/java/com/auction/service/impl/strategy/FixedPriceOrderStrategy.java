@@ -1,4 +1,4 @@
-package com.auction.service.impl;
+package com.auction.service.impl.strategy;
 
 import com.auction.constant.MessageConstants;
 import com.auction.entity.Item;

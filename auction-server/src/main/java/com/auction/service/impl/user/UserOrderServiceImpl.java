@@ -3,6 +3,7 @@ package com.auction.service.impl.user;
 import com.auction.constant.MessageConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.OrderActionDTO;
+import com.auction.dto.UserOrderPageQueryDTO;
 import com.auction.entity.Item;
 import com.auction.entity.TradeOrder;
 import com.auction.enumeration.ItemStatus;
@@ -12,12 +13,15 @@ import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.ItemMapper;
 import com.auction.mapper.TradeOrderMapper;
+import com.auction.result.PageResult;
 import com.auction.service.UserOrderService;
 import com.auction.service.UserWalletService;
 import com.auction.service.strategy.TradeOrderStrategy;
 import com.auction.vo.OrderCreateVO;
+import com.auction.vo.OrderVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +40,7 @@ public class UserOrderServiceImpl implements UserOrderService {
     private ItemMapper itemMapper;
 
     private final Map<SaleMode, TradeOrderStrategy> strategyMap;
+
     public UserOrderServiceImpl(List<TradeOrderStrategy> strategies) {
         this.strategyMap = strategies.stream()
                 .collect(Collectors.toMap(TradeOrderStrategy::supportedMode, Function.identity()));
@@ -48,11 +53,9 @@ public class UserOrderServiceImpl implements UserOrderService {
     private UserWalletService userWalletService;
 
 
-
-
-
     /**
      * 一口价下单订单生产策略路由
+     *
      * @param itemId
      * @param orderCreateDTO
      * @return
@@ -82,6 +85,7 @@ public class UserOrderServiceImpl implements UserOrderService {
 
     /**
      * 支付订单
+     *
      * @param orderNo
      * @param orderCreateDTO
      */
@@ -92,7 +96,7 @@ public class UserOrderServiceImpl implements UserOrderService {
         LocalDateTime now = LocalDateTime.now();
 
         TradeOrder tradeOrder = tradeOrderMapper.selectOne(new LambdaQueryWrapper<TradeOrder>().eq(TradeOrder::getOrderNo, orderNo));
-        if(tradeOrder == null){
+        if (tradeOrder == null) {
             throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
         }
         // 1. 验证订单状态
@@ -100,12 +104,12 @@ public class UserOrderServiceImpl implements UserOrderService {
             throw new BusinessException(ResultCode.ORDER_STATUS_INVALID, MessageConstants.ORDER_STATUS_NOT_ALLOW_PAY);
         }
         // 2. 验证支付截止时间
-        if (tradeOrder.getPayExpireTime().isBefore(now)) {
+        if (!now.isBefore(tradeOrder.getPayExpireTime())) {
             throw new BusinessException(ResultCode.ORDER_EXPIRED);
         }
         // 3. 验证用户
         if (!tradeOrder.getBuyerId().equals(userId)) {
-            throw new BusinessException(ResultCode.FORBIDDEN,MessageConstants.CANNOT_BUY_OWN_AUCTION);
+            throw new BusinessException(ResultCode.FORBIDDEN);
         }
 
         // 2. CAS 把订单从 PENDING_PAY 改为 PAID（防并发双击、防与超时关单撞车）
@@ -127,10 +131,11 @@ public class UserOrderServiceImpl implements UserOrderService {
         userWalletService.payOrder(userId, tradeOrder.getItemId(), orderNo,
                 tradeOrder.getDepositDeducted(), tradeOrder.getPayableAmount());
 
-        }
+    }
 
     /**
      * 取消订单
+     *
      * @param orderNo
      * @param orderActionDTO
      */
@@ -154,46 +159,48 @@ public class UserOrderServiceImpl implements UserOrderService {
                 ? orderActionDTO.getCancelReason() : "买家主动取消";
         if (!cancelPendingOrder(order, reason)) {
             throw new BusinessException(ResultCode.ORDER_STATUS_INVALID);
-        }}
-
-
-        // 公共取消方法（买家主动取消 + 超时未支付定时任务 共用！）
-        @Override
-        @Transactional(rollbackFor = Exception.class)
-        public boolean cancelPendingOrder(TradeOrder order, String reason) {
-            // 1. CAS 把订单从 PENDING_PAY 改为 CANCELLED
-            int rows = tradeOrderMapper.update(null, new LambdaUpdateWrapper<TradeOrder>()
-                    .eq(TradeOrder::getOrderNo, order.getOrderNo())
-                    .eq(TradeOrder::getStatus, OrderStatus.PENDING_PAY.name())
-                    .set(TradeOrder::getStatus, OrderStatus.CANCELLED.name())
-                    .set(TradeOrder::getCancelTime, LocalDateTime.now())
-                    .set(TradeOrder::getCancelReason, reason));
-            if (rows == 0) {
-                return false; // 已被支付或已被取消，直接退出
-            }
-            // 2. 按交易模式分别回退商品和保证金
-            if (SaleMode.FIXED_PRICE.getCode()==(order.getSaleMode())) {
-                // 一口价：恢复库存，若商品为 SOLD 则改回 ON_SALE
-                itemMapper.restoreStock(order.getItemId());
-            } else if (SaleMode.AUCTION.getCode()==(order.getSaleMode())) {
-                // 竞拍中标单违约：商品 SOLD -> UNSOLD，保证金罚没赔付卖家
-                itemMapper.update(null, new LambdaUpdateWrapper<Item>()
-                        .eq(Item::getId, order.getItemId())
-                        .eq(Item::getStatus, ItemStatus.SOLD.name())
-                        .set(Item::getStatus, ItemStatus.UNSOLD.name()));
-                userWalletService.forfeitDepositToSeller(
-                        order.getBuyerId(),
-                        order.getSellerId(),
-                        order.getItemId(),
-                        order.getOrderNo(),
-                        order.getDepositDeducted()
-                );
-            }
-            return true;
         }
+    }
+
+    // 公共取消方法（买家主动取消 + 超时未支付定时任务 共用）
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean cancelPendingOrder(TradeOrder order, String reason) {
+        // 1. CAS 把订单从 PENDING_PAY 改为 CANCELLED
+        int rows = tradeOrderMapper.update(null, new LambdaUpdateWrapper<TradeOrder>()
+                .eq(TradeOrder::getOrderNo, order.getOrderNo())
+                .eq(TradeOrder::getStatus, OrderStatus.PENDING_PAY.name())
+                .set(TradeOrder::getStatus, OrderStatus.CANCELLED.name())
+                .set(TradeOrder::getCancelTime, LocalDateTime.now())
+                .set(TradeOrder::getCancelReason, reason));
+        if (rows == 0) {
+            return false; // 已被支付或已被取消，直接退出
+        }
+        // 2. 按交易模式分别回退商品和保证金
+        if (SaleMode.fromCode(order.getSaleMode()) == SaleMode.FIXED_PRICE) {
+            // 一口价：恢复库存，若商品为 SOLD 则改回 ON_SALE
+            itemMapper.restoreStock(order.getItemId());
+        } else if (SaleMode.fromCode(order.getSaleMode()) == SaleMode.AUCTION) {
+            // 竞拍中标单违约：商品 SOLD -> UNSOLD，保证金罚没赔付卖家
+            itemMapper.update(null, new LambdaUpdateWrapper<Item>()
+                    .eq(Item::getId, order.getItemId())
+                    .eq(Item::getStatus, ItemStatus.SOLD.name())
+                    .set(Item::getStatus, ItemStatus.UNSOLD.name()));
+            userWalletService.forfeitDepositToSeller(
+                    order.getBuyerId(),
+                    order.getSellerId(),
+                    order.getItemId(),
+                    order.getOrderNo(),
+                    order.getDepositDeducted()
+            );
+        }
+        return true;
+    }
+
 
     /**
      * 卖家发货
+     *
      * @param orderNo
      * @param orderActionDTO
      */
@@ -221,8 +228,9 @@ public class UserOrderServiceImpl implements UserOrderService {
         LambdaUpdateWrapper<TradeOrder> updateWrapper = new LambdaUpdateWrapper<TradeOrder>()
                 .eq(TradeOrder::getOrderNo, order.getOrderNo())
                 .eq(TradeOrder::getStatus, OrderStatus.PAID.name())
+                .gt(TradeOrder::getShipExpireTime, now)
                 .set(TradeOrder::getStatus, OrderStatus.SHIPPED.name())
-                .set(TradeOrder::getShipTime, LocalDateTime.now())
+                .set(TradeOrder::getShipTime, now)
                 .set(TradeOrder::getConfirmExpireTime, now.plusDays(7));
         if (orderActionDTO != null && StringUtils.hasText(orderActionDTO.getTrackingNo())) {
             updateWrapper.set(TradeOrder::getTrackingNo, orderActionDTO.getTrackingNo());
@@ -235,8 +243,166 @@ public class UserOrderServiceImpl implements UserOrderService {
 
     }
 
+    /**
+     * 买家确认收货
+     *
+     * @param orderNo
+     */
+    @Override
+    @Transactional
+    public void confirmOrder(String orderNo) {
+        Long userId = UserContext.getCurrentUserId();
+        LocalDateTime now = LocalDateTime.now();
+        TradeOrder order = tradeOrderMapper.selectOne(
+                new LambdaQueryWrapper<TradeOrder>().eq(TradeOrder::getOrderNo, orderNo));
+        if (order == null) {
+            throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
+        }
+        if (!order.getBuyerId().equals(userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        if (!OrderStatus.SHIPPED.name().equals(order.getStatus())) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_INVALID);
+        }
+        if (!completeShippedOrder(order)) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_INVALID);
+        }
+
+    }
+
+    //公共确认收货方法(买家主动确认收货，7 天自动确认定时任务共用)
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean completeShippedOrder(TradeOrder order) {
+        // 1. CAS 将订单从 SHIPPED 改为 COMPLETED（防重复打款）
+        int rows = tradeOrderMapper.update(null, new LambdaUpdateWrapper<TradeOrder>()
+                .eq(TradeOrder::getOrderNo, order.getOrderNo())
+                .eq(TradeOrder::getStatus, OrderStatus.SHIPPED.name())
+                .set(TradeOrder::getStatus, OrderStatus.COMPLETED.name())
+                .set(TradeOrder::getCompleteTime, LocalDateTime.now()));
+        if (rows == 0) {
+            return false; // 已被确认收货，直接跳过
+        }
+        // 2. 同事务向卖家结算成交总额 totalAmount
+        userWalletService.settleSeller(
+                order.getSellerId(),
+                order.getOrderNo(),
+                order.getTotalAmount(),
+                "订单确认收货，货款结算入账");
+        return true;
+    }
+
+
+    // 公共方法：卖家超时未发货自动取消并全额退款（给 OrderTimeoutTask 定时任务调用）
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean cancelUnshippedOrder(TradeOrder order) {
+        // 1. CAS 将订单从 PAID 改为 CANCELLED（防和卖家刚好点发货撞车）
+        int rows = tradeOrderMapper.update(null, new LambdaUpdateWrapper<TradeOrder>()
+                .eq(TradeOrder::getOrderNo, order.getOrderNo())
+                .eq(TradeOrder::getStatus, OrderStatus.PAID.name())
+                .set(TradeOrder::getStatus, OrderStatus.CANCELLED.name())
+                .set(TradeOrder::getCancelTime, LocalDateTime.now())
+                .set(TradeOrder::getCancelReason, "卖家超时未发货，系统自动取消并全额退款"));
+        if (rows == 0) {
+            return false; // 卖家刚好已经发货了，跳过
+        }
+        // 2. 违规商品下架为 CLOSED
+        itemMapper.update(null, new LambdaUpdateWrapper<Item>()
+                .eq(Item::getId, order.getItemId())
+                .set(Item::getStatus, ItemStatus.CLOSED.name()));
+        // 3. 把 totalAmount 全额退回买家可用余额（竞拍单顺带把保证金改为 REFUNDED）
+        userWalletService.refundItemTotalAmount(
+                order.getBuyerId(),
+                order.getItemId(),
+                order.getOrderNo(),
+                order.getSaleMode(),
+                order.getTotalAmount(),
+                "卖家超时未发货全额退款"
+        );
+        return true;
+    }
+
+    /**
+     * @param itemId
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void settleAuctionItem(Long itemId) {
+        LocalDateTime now = LocalDateTime.now();
+        // 1. 悲观锁锁住商品行（与出价 bid / 交保证金 payDeposit / 强下架 forceClose 彻底互斥！）
+        Item item = itemMapper.selectOne(
+                new LambdaQueryWrapper<Item>()
+                        .eq(Item::getId, itemId)
+                        .last("FOR UPDATE"));
+        // 二次校验：如果等锁期间刚好有人在最后 60 秒出价触发了延时，或已被下架，直接跳过！
+        if (item == null
+                || SaleMode.fromCode(item.getSaleMode()) != SaleMode.AUCTION
+                || !ItemStatus.AUCTIONING.name().equals(item.getStatus())
+                || item.getAuctionEndTime() == null
+                || now.isBefore(item.getAuctionEndTime())) {
+            return;
+        }
+        Long winnerId = item.getCurrentBidderId();
+        if (winnerId != null) {
+            // 2A. 有人出价：商品改为 SOLD -> 策略模式生成中标单 -> 退还落标者保证金（跳过 winnerId）
+            itemMapper.update(null, new LambdaUpdateWrapper<Item>()
+                    .eq(Item::getId, itemId)
+                    .set(Item::getStatus, ItemStatus.SOLD.name()));
+            TradeOrderStrategy strategy = strategyMap.get(SaleMode.AUCTION);
+            strategy.createOrder(item, winnerId, null);
+            userWalletService.refundItemDeposits(itemId, winnerId, "竞拍落标退还保证金");
+        } else {
+            // 2B. 无人出价：流拍 UNSOLD -> 退还所有已交保证金（excludeUserId 传 null）
+            itemMapper.update(null, new LambdaUpdateWrapper<Item>()
+                    .eq(Item::getId, itemId)
+                    .set(Item::getStatus, ItemStatus.UNSOLD.name()));
+            userWalletService.refundItemDeposits(itemId, null, "竞拍流拍退还保证金");
+        }
+
+    }
+
+    /**
+     *用户分页查询订单
+     * @param userOrderPageQueryDTO
+     * @return
+     */
+    @Override
+    public PageResult<OrderVO> pageOrder(UserOrderPageQueryDTO userOrderPageQueryDTO) {
+        Page<OrderVO> page = new Page<>(userOrderPageQueryDTO.getPage(), userOrderPageQueryDTO.getPageSize());
+        String roleType = userOrderPageQueryDTO.getRoleType();
+        if (!"BUYER".equals(roleType) && !"SELLER".equals(roleType)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "视角类型只能为 BUYER 或 SELLER");
+        }
+        tradeOrderMapper.userPage(page, UserContext.getCurrentUserId(), userOrderPageQueryDTO);
+        return new PageResult<>(page.getTotal(), page.getRecords());
+
+    }
+
+    /**
+     * 用户查询订单详情
+     * @param orderNo
+     * @return
+     */
+    @Override
+    public OrderVO getByOrderNo(String orderNo) {
+
+        OrderVO orderVO = tradeOrderMapper.getByOrderNo(orderNo);
+        if (orderVO == null) {
+            throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
+        }
+        Long userId = UserContext.getCurrentUserId();
+        if (!orderVO.getBuyerId().equals(userId) && !orderVO.getSellerId().equals(userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        return orderVO;
+    }
+
 
 }
+
+
+
 
 
 

@@ -1,0 +1,18 @@
+# 本地敏感配置模板（会提交到仓库，只放占位符，不要填真实密码）
+# 使用方式：复制一份改名为 application-local.yml，再填入你本机的真实值。
+#   cp auction-server/src/main/resources/application-local.yml.example auction-server/src/main/resources/application-local.yml
+# application-local.yml 已加入 .gitignore，不会被提交。
+auction:
+  datasource:
+    database: secondhand_auction
+    username: root
+    password: your-mysql-password
+  jwt:
+    # HS256 签名密钥，至少 32 个字符，随便写一串足够长的随机字符串即可
+    secret: change-me-to-a-random-string-at-least-32-chars
+  alioss:
+    # 只有用户端上传图片时才会用到；暂时不用上传功能可以先保留占位符
+    endpoint: oss-cn-guangzhou.aliyuncs.com
+    bucket-name: your-bucket-name
+    access-key-id: your-access-key-id
+    access-key-secret: your-access-key-secret

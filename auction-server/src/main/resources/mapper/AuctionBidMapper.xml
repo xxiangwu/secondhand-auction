@@ -9,6 +9,6 @@
                CASE WHEN su.nickname IS NOT NULL THEN CONCAT(LEFT(su.nickname, 1), '***') END AS bidderNickname
         from auction_bid b left join sys_user su on b.bidder_id = su.id
         where b.item_id = #{itemId}
-        order by b.create_time desc
+        order by b.bid_amount desc
     </select>
 </mapper>

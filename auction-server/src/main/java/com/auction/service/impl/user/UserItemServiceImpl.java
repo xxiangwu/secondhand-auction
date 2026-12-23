@@ -18,6 +18,7 @@ import com.auction.service.UserItemService;
 import com.auction.service.UserWalletService;
 import com.auction.vo.ItemPageQueryVO;
 import com.auction.vo.UserItemPageQueryVO;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -181,7 +182,8 @@ public class UserItemServiceImpl implements UserItemService {
     @Override
     @Transactional
     public void close(Long id) {
-        Item item = itemMapper.selectById(id);
+        Item item = itemMapper.selectOne(
+                new LambdaQueryWrapper<Item>().eq(Item::getId, id).last("FOR UPDATE"));
         if (item == null){
             throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
         }
