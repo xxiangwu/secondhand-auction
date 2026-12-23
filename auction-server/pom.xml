@@ -74,7 +74,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- 第 4 周接入 Redis / Redisson 时取消下方注释即可：
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
@@ -84,7 +84,7 @@
             <artifactId>redisson-spring-boot-starter</artifactId>
             <version>3.36.0</version>
         </dependency>
-        -->
+
 
         <!-- 第 5 周接入 WebSocket 实时推价时取消下方注释即可：
         <dependency>

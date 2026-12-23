@@ -2,15 +2,17 @@ package com.auction.controller.admin;
 
 import com.auction.annotation.RequireRole;
 import com.auction.context.LoginUser;
+import com.auction.context.UserContext;
 import com.auction.dto.AdminLoginDTO;
 import com.auction.entity.SysUser;
 import com.auction.enumeration.UserRole;
 import com.auction.result.Result;
 import com.auction.service.AuthService;
-import com.auction.utils.JwtUtil;
+import com.auction.service.TokenService;
 import com.auction.vo.AdminLoginVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,8 +30,10 @@ public class AuthController {
 
     @Autowired
     private AuthService authService;
+
+
     @Autowired
-    private JwtUtil jwtUtil;
+    private TokenService tokenService;
 
     @Operation(summary = "管理员登录")
     @PostMapping("/login")
@@ -42,7 +46,7 @@ public class AuthController {
                 .role(UserRole.valueOf(sysUser.getRole()))
                 .build();
         //生成jwt令牌
-        String token = jwtUtil.generateToken(loginUser);
+        String token = tokenService.createToken(loginUser);
 
         AdminLoginVO adminLoginVO = AdminLoginVO.builder()
                 .userId(sysUser.getId())
@@ -61,7 +65,10 @@ public class AuthController {
     @Operation(summary = "管理员退出登录")
     @RequireRole(UserRole.ADMIN)
     @PostMapping("/logout")
-    public Result<String> logout() {
+    public Result<String> logout(HttpServletRequest request) {
+        String token = tokenService.extractToken(request);
+        tokenService.removeToken(token, UserContext.getCurrentUserId());
+
         return Result.success();
     }
 }

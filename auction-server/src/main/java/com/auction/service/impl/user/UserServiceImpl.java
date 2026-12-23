@@ -14,6 +14,7 @@ import com.auction.enumeration.UserRole;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.SysUserMapper;
 import com.auction.mapper.UserWalletMapper;
+import com.auction.service.TokenService;
 import com.auction.service.UserService;
 import com.auction.vo.UserProfileVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -37,6 +38,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserWalletMapper userWalletMapper;
+
+    @Autowired
+    private TokenService tokenService;
 
 
     /**
@@ -153,6 +157,8 @@ public class UserServiceImpl implements UserService {
         }
         sysUserMapper.update(null, new LambdaUpdateWrapper<SysUser>().eq(SysUser::getId, id)
                 .set(SysUser::getPasswordHash, passwordEncoder.encode(userPasswordDTO.getNewPassword())));
+
+        tokenService.kickOutUser(id);
 
     }
 }

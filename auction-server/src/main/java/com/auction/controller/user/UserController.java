@@ -3,6 +3,7 @@ package com.auction.controller.user;
 
 import com.auction.annotation.RequireRole;
 import com.auction.context.LoginUser;
+import com.auction.context.UserContext;
 import com.auction.dto.UserDTO;
 import com.auction.dto.UserLoginDTO;
 import com.auction.dto.UserPasswordDTO;
@@ -10,12 +11,13 @@ import com.auction.dto.UserUpdateDTO;
 import com.auction.entity.SysUser;
 import com.auction.enumeration.UserRole;
 import com.auction.result.Result;
+import com.auction.service.TokenService;
 import com.auction.service.UserService;
-import com.auction.utils.JwtUtil;
 import com.auction.vo.UserLoginVO;
 import com.auction.vo.UserProfileVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,7 +36,7 @@ public class UserController {
     private UserService userService;
 
     @Autowired
-    private JwtUtil jwtUtil;
+    private TokenService tokenService;
 
     /**
      * 用户注册
@@ -58,8 +60,8 @@ public class UserController {
                 .username(sysUser.getUsername())
                 .role(UserRole.valueOf(sysUser.getRole()))
                 .build();
-        //生成jwt令牌
-        String token = jwtUtil.generateToken(loginUser);
+        //生成令牌
+        String token = tokenService.createToken(loginUser);
 
         UserLoginVO userLoginVO = UserLoginVO.builder()
                 .userId(sysUser.getId())
@@ -79,7 +81,10 @@ public class UserController {
     @Operation(summary = "用户退出登录")
     @PostMapping("/logout")
     @RequireRole(UserRole.USER)
-    public Result<String> logout(){
+    public Result<String> logout(HttpServletRequest request) {
+        String token = tokenService.extractToken(request);
+        tokenService.removeToken(token, UserContext.getCurrentUserId());
+
         return Result.success();
     }
 

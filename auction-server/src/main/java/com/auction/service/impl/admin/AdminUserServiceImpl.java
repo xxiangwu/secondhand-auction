@@ -13,6 +13,7 @@ import com.auction.exception.BusinessException;
 import com.auction.mapper.SysUserMapper;
 import com.auction.result.PageResult;
 import com.auction.service.AdminUserService;
+import com.auction.service.TokenService;
 import com.auction.vo.AdminUserDetailsVO;
 import com.auction.vo.UserPageQueryVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -32,6 +33,8 @@ public class AdminUserServiceImpl implements AdminUserService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private TokenService tokenService;
 
     /**
      * 分页查询平台账号
@@ -111,6 +114,10 @@ public class AdminUserServiceImpl implements AdminUserService {
         int rows = sysUserMapper.updateById(sysUser);
         if (rows == 0) {
             throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.USER_NOT_EXIST);
+        }
+        if (status == StatusConstants.DISABLED) {
+            //禁用账号，删除该账号的登录态
+            tokenService.kickOutUser(id);
         }
 
     }

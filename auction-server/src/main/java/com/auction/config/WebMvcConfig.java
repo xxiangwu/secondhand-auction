@@ -1,6 +1,7 @@
 package com.auction.config;
 
-import com.auction.interceptor.JwtAuthInterceptor;
+import com.auction.interceptor.LoginInterceptor;
+import com.auction.interceptor.RefreshTokenInterceptor;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,13 @@ import java.time.format.DateTimeFormatter;
 @RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer {
 
-    private final JwtAuthInterceptor jwtAuthInterceptor;
+
+
+    private final RefreshTokenInterceptor refreshTokenInterceptor;
+
+    private final LoginInterceptor loginInterceptor;
+
+
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -39,8 +46,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // 统一 JWT 登录拦截器（方案 A）：解析 Token 写入 UserContext，管理端接口再由 @RequireRole 校验角色
-        registry.addInterceptor(jwtAuthInterceptor)
+        // 登录拦截器：解析 Token 写入 UserContext，管理端接口再由 @RequireRole 校验角色
+        registry.addInterceptor(loginInterceptor)
                 .addPathPatterns("/user/**", "/admin/**")
                 .excludePathPatterns(
                         // 用户端公开接口：注册、登录、分类列表、市场商品分页与详情、商品出价历史
@@ -52,7 +59,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/user/auction/*/bids",
                         // 管理端公开接口：后台登录
                         "/admin/auth/login"
-                );
+                ).order(1);
+        registry.addInterceptor(refreshTokenInterceptor).addPathPatterns("/**").order(0);
     }
 
     @Override
