@@ -11,7 +11,7 @@ import com.auction.dto.UserUpdateDTO;
 import com.auction.entity.SysUser;
 import com.auction.enumeration.UserRole;
 import com.auction.result.Result;
-import com.auction.service.TokenService;
+import com.auction.service.impl.TokenService;
 import com.auction.service.UserService;
 import com.auction.vo.UserLoginVO;
 import com.auction.vo.UserProfileVO;

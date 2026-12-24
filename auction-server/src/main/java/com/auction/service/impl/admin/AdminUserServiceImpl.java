@@ -13,7 +13,7 @@ import com.auction.exception.BusinessException;
 import com.auction.mapper.SysUserMapper;
 import com.auction.result.PageResult;
 import com.auction.service.AdminUserService;
-import com.auction.service.TokenService;
+import com.auction.service.impl.TokenService;
 import com.auction.vo.AdminUserDetailsVO;
 import com.auction.vo.UserPageQueryVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;

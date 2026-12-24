@@ -8,7 +8,7 @@ import com.auction.entity.SysUser;
 import com.auction.enumeration.UserRole;
 import com.auction.result.Result;
 import com.auction.service.AuthService;
-import com.auction.service.TokenService;
+import com.auction.service.impl.TokenService;
 import com.auction.vo.AdminLoginVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

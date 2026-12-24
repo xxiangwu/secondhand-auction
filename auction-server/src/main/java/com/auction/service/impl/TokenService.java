@@ -1,4 +1,4 @@
-package com.auction.service;
+package com.auction.service.impl;
 
 
 import com.auction.constant.AuthConstants;
