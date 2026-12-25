@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class ItemPageQueryVO implements Serializable {
+public class ItemQueryVO implements Serializable {
 
     private Long id;
 

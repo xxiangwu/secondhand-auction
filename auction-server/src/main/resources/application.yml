@@ -33,7 +33,7 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
     # 开发期打印 SQL，方便用 EXPLAIN 排查慢查询
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    #log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
   global-config:
     db-config:
       id-type: auto

@@ -85,6 +85,13 @@
             <version>3.36.0</version>
         </dependency>
 
+        <!-- Source: https://mvnrepository.com/artifact/cn.hutool/hutool-all -->
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-all</artifactId>
+            <version>5.8.40</version>
+        </dependency>
+
 
         <!-- 第 5 周接入 WebSocket 实时推价时取消下方注释即可：
         <dependency>

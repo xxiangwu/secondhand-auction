@@ -37,7 +37,7 @@
     LEFT JOIN sys_user u ON i.seller_id = u.id
     WHERE i.id = #{id} and i.deleted = 0
     </select>
-    <select id="itemPageQuery" resultType="com.auction.vo.ItemPageQueryVO">
+    <select id="itemPageQuery" resultType="com.auction.vo.ItemQueryVO">
         SELECT i.id,
             i.seller_id AS sellerId,
             u.nickname AS sellerNickname,
@@ -78,7 +78,7 @@
         </where>
         ORDER BY i.create_time DESC
     </select>
-    <select id="getById" resultType="com.auction.vo.ItemPageQueryVO">
+    <select id="getById" resultType="com.auction.vo.ItemQueryVO">
         SELECT i.id,
             i.seller_id AS sellerId,
             u.nickname AS sellerNickname,

@@ -1,6 +1,10 @@
 package com.auction.service.impl.admin;
 
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
+import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.RedisConstants;
 import com.auction.constant.StatusConstants;
 import com.auction.dto.CategoryDTO;
 import com.auction.dto.CategoryPageQueryDTO;
@@ -15,10 +19,12 @@ import com.auction.service.CategoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class CategoryServiceImpl implements CategoryService {
@@ -27,6 +33,10 @@ public class CategoryServiceImpl implements CategoryService {
     private CategoryMapper categoryMapper;
     @Autowired
     private ItemMapper itemMapper;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+    @Autowired
+    private CacheClient cacheClient;
 
     /**
      * 新增分类
@@ -45,6 +55,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .status(StatusConstants.ENABLED)
                 .build();
         categoryMapper.insert(category);
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_CATEGORY_LIST_KEY);
         return category.getId();
     }
 
@@ -74,6 +85,7 @@ public class CategoryServiceImpl implements CategoryService {
                 .sort(categoryDTO.getSort())
                 .build();
         categoryMapper.updateById(category);
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_CATEGORY_LIST_KEY);
     }
 
     /**
@@ -118,6 +130,7 @@ public class CategoryServiceImpl implements CategoryService {
         if (rows == 0) {
             throw new BusinessException(ResultCode.CATEGORY_NOT_FOUND);
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_CATEGORY_LIST_KEY);
     }
 
     /**
@@ -139,6 +152,7 @@ public class CategoryServiceImpl implements CategoryService {
             throw new BusinessException(ResultCode.CATEGORY_HAS_ITEMS);
         }
         categoryMapper.deleteById(id);
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_CATEGORY_LIST_KEY);
     }
 
     /**
@@ -148,14 +162,29 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     public List<Category> list(Integer status) {
-
+        // 只有查询「启用分类列表」时走缓存（用户端高频接口）
+        boolean useCache = status != null && status == StatusConstants.ENABLED;
+        if (useCache) {
+            String json = stringRedisTemplate.opsForValue().get(RedisConstants.CACHE_CATEGORY_LIST_KEY);
+            if (StrUtil.isNotBlank(json)) {
+                return JSONUtil.toList(json, Category.class);
+            }
+        }
+        // 未命中缓存，或管理端查全部/禁用分类（status 为 null 或 0）-> 正常查库
         LambdaQueryWrapper<Category> queryWrapper = new LambdaQueryWrapper<Category>()
                 .eq(status != null, Category::getStatus, status)
                 .orderByAsc(Category::getSort)
                 .orderByDesc(Category::getCreateTime);
-
-        return categoryMapper.selectList(queryWrapper);
-    }
-
-
+        List<Category> categories = categoryMapper.selectList(queryWrapper);
+        // 启用分类写回缓存（即使为空也会存成 "[]"，自动防穿透）
+        if (useCache) {
+            cacheClient.set(
+                    RedisConstants.CACHE_CATEGORY_LIST_KEY,
+                    categories,
+                    RedisConstants.CACHE_CATEGORY_LIST_TTL,
+                    TimeUnit.MINUTES
+            );
+        }
+        return categories;
+}
 }

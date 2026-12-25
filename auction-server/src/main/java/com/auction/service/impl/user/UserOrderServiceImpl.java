@@ -1,6 +1,8 @@
 package com.auction.service.impl.user;
 
+import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.RedisConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.OrderActionDTO;
 import com.auction.dto.UserOrderPageQueryDTO;
@@ -38,6 +40,9 @@ public class UserOrderServiceImpl implements UserOrderService {
 
     @Autowired
     private ItemMapper itemMapper;
+
+    @Autowired
+    private CacheClient cacheClient;
 
     private final Map<SaleMode, TradeOrderStrategy> strategyMap;
 
@@ -194,6 +199,7 @@ public class UserOrderServiceImpl implements UserOrderService {
                     order.getDepositDeducted()
             );
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + order.getItemId());
         return true;
     }
 
@@ -320,6 +326,7 @@ public class UserOrderServiceImpl implements UserOrderService {
                 order.getTotalAmount(),
                 "卖家超时未发货全额退款"
         );
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + order.getItemId());
         return true;
     }
 
@@ -359,6 +366,7 @@ public class UserOrderServiceImpl implements UserOrderService {
                     .set(Item::getStatus, ItemStatus.UNSOLD.name()));
             userWalletService.refundItemDeposits(itemId, null, "竞拍流拍退还保证金");
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + itemId);
 
     }
 

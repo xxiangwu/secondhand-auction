@@ -1,6 +1,8 @@
 package com.auction.service.impl.user;
 
+import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.RedisConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.AuctionBidDTO;
 import com.auction.dto.UserDepositPageQueryDTO;
@@ -49,6 +51,9 @@ public class AuctionServiceImpl implements AuctionService {
 
     @Autowired
     private AuctionBidMapper auctionBidMapper;
+
+    @Autowired
+    private CacheClient cacheClient;
 
 
 
@@ -174,6 +179,7 @@ public class AuctionServiceImpl implements AuctionService {
         } catch (DuplicateKeyException e) {
             throw new BusinessException(ResultCode.AUCTION_BID_CONFLICT);
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + itemId);
         // 8. 返回最新出价快照
         return AuctionBidVO.builder()
                 .bidId(bid.getId())

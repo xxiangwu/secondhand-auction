@@ -1,7 +1,9 @@
 package com.auction.service.impl.user;
 
 
+import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.RedisConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.ItemPageQueryDTO;
 import com.auction.dto.UserItemDTO;
@@ -16,7 +18,7 @@ import com.auction.mapper.ItemMapper;
 import com.auction.result.PageResult;
 import com.auction.service.UserItemService;
 import com.auction.service.UserWalletService;
-import com.auction.vo.ItemPageQueryVO;
+import com.auction.vo.ItemQueryVO;
 import com.auction.vo.UserItemPageQueryVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -28,6 +30,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class UserItemServiceImpl implements UserItemService {
@@ -37,6 +40,9 @@ public class UserItemServiceImpl implements UserItemService {
 
     @Autowired
     private UserWalletService userWalletService;
+
+    @Autowired
+    private CacheClient cacheClient;
 
 
     /**发布商品
@@ -81,7 +87,9 @@ public class UserItemServiceImpl implements UserItemService {
                     .status(ItemStatus.PENDING_AUDIT.name()).build();
         }
         itemMapper.insert(item);
-        return item.getId();
+        Long id = item.getId();
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + id);
+        return id;
     }
 
 
@@ -91,9 +99,9 @@ public class UserItemServiceImpl implements UserItemService {
      * @return
      */
     @Override
-    public PageResult<ItemPageQueryVO> page(ItemPageQueryDTO itemPageQueryDTO) {
+    public PageResult<ItemQueryVO> page(ItemPageQueryDTO itemPageQueryDTO) {
 
-        Page<ItemPageQueryVO> page = new Page<>(itemPageQueryDTO.getPage(), itemPageQueryDTO.getPageSize());
+        Page<ItemQueryVO> page = new Page<>(itemPageQueryDTO.getPage(), itemPageQueryDTO.getPageSize());
 
         itemMapper.itemPageQuery(page, itemPageQueryDTO);
 
@@ -102,17 +110,18 @@ public class UserItemServiceImpl implements UserItemService {
     }
 
     /**
+     * 根据id查询商品详细信息
      * @param id
      * @return
      */
     @Override
-    public ItemPageQueryVO getById(Long id) {
-
-       ItemPageQueryVO itemPageQueryVO = itemMapper.getById(id);
-       if (itemPageQueryVO == null){
-           throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
-       }
-        return itemPageQueryVO;
+    public ItemQueryVO getById(Long id) {
+        //解决缓存穿透
+        ItemQueryVO itemQueryVO = cacheClient.queryWithMutex(RedisConstants.CACHE_ITEM_KEY, id, ItemQueryVO.class, itemMapper::getById, RedisConstants.CACHE_ITEM_TTL, TimeUnit.MINUTES);
+        if (itemQueryVO == null){
+            throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+        }
+        return itemQueryVO;
     }
 
     /**
@@ -172,6 +181,7 @@ public class UserItemServiceImpl implements UserItemService {
             if (rows == 0)
                 throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + userItemEditDTO.getId());
 
 
     }
@@ -219,6 +229,7 @@ public class UserItemServiceImpl implements UserItemService {
                 throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
             }
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + id);
     }
 
     /**

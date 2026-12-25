@@ -1,6 +1,8 @@
 package com.auction.service.impl.strategy;
 
+import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.RedisConstants;
 import com.auction.entity.Item;
 import com.auction.entity.TradeOrder;
 import com.auction.enumeration.ItemStatus;
@@ -27,6 +29,9 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
 
     @Autowired
     private TradeOrderMapper tradeOrderMapper;
+
+    @Autowired
+    private CacheClient cacheClient;
 
 
     /**
@@ -59,6 +64,7 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
         if (rows == 0) {
             throw new BusinessException(ResultCode.ITEM_OUT_OF_STOCK);
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + item.getId());
         // 3. 生成统一交易订单（15 分钟内有效）
         String orderNo = "ORD" + UUID.randomUUID().toString().replace("-", "");
         LocalDateTime now = LocalDateTime.now();

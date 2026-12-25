@@ -1,6 +1,8 @@
 package com.auction.service.impl.admin;
 
+import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.RedisConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.AdminItemPageQueryDTO;
 import com.auction.dto.AuditDTO;
@@ -18,6 +20,7 @@ import com.auction.vo.AdminItemVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,9 @@ public class AuditItemServiceImpl implements AuditItemService {
     private ItemMapper itemMapper;
     @Autowired
     private UserWalletService userWalletService;
+
+    @Resource
+    private CacheClient cacheClient;
 
 
 
@@ -117,6 +123,7 @@ public class AuditItemServiceImpl implements AuditItemService {
         if (rows == 0) {
             throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + id);
     }
 
     /**
@@ -150,6 +157,7 @@ public class AuditItemServiceImpl implements AuditItemService {
         if (ItemStatus.AUCTIONING.name().equals(item.getStatus())){
             userWalletService.refundItemDeposits(id, null, "商品被管理员强制下架");
         }
+        cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + id);
     }
 
 

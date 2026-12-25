@@ -9,7 +9,7 @@ import com.auction.enumeration.UserRole;
 import com.auction.result.PageResult;
 import com.auction.result.Result;
 import com.auction.service.UserItemService;
-import com.auction.vo.ItemPageQueryVO;
+import com.auction.vo.ItemQueryVO;
 import com.auction.vo.UserItemPageQueryVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,8 +51,8 @@ public class ItemController {
      */
     @Operation(summary = "分页浏览在售商品")
     @GetMapping("/page")
-    public  Result<PageResult<ItemPageQueryVO>> page(ItemPageQueryDTO itemPageQueryDTO){
-        PageResult<ItemPageQueryVO> pageResult = userItemService.page(itemPageQueryDTO);
+    public  Result<PageResult<ItemQueryVO>> page(ItemPageQueryDTO itemPageQueryDTO){
+        PageResult<ItemQueryVO> pageResult = userItemService.page(itemPageQueryDTO);
 
         return Result.success(pageResult);
     }
@@ -62,10 +62,10 @@ public class ItemController {
      */
     @Operation(summary = "根据id查询商品详细信息")
     @GetMapping("/{id}")
-    public Result<ItemPageQueryVO> getById(@PathVariable Long id){
-        ItemPageQueryVO itemPageQueryVO = userItemService.getById(id);
+    public Result<ItemQueryVO> getById(@PathVariable Long id){
+        ItemQueryVO itemQueryVO = userItemService.getById(id);
 
-        return Result.success(itemPageQueryVO);
+        return Result.success(itemQueryVO);
     }
 
 
