@@ -26,6 +26,7 @@ public class RedisConstants {
     public static final String CACHE_CATEGORY_LIST_KEY = "cache:category:list";
     public static final Long CACHE_CATEGORY_LIST_TTL = 30L;
 
+    public static final String ID_WORKER_KEY = "icr:";
 
 
 }

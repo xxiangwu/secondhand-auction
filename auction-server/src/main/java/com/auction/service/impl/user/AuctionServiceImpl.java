@@ -20,6 +20,7 @@ import com.auction.mapper.ItemMapper;
 import com.auction.result.PageResult;
 import com.auction.service.AuctionService;
 import com.auction.service.UserWalletService;
+import com.auction.utils.RedisIDWorker;
 import com.auction.vo.AuctionBidVO;
 import com.auction.vo.AuctionDepositVO;
 import com.auction.vo.BidPageQueryVO;
@@ -35,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Service
 public class AuctionServiceImpl implements AuctionService {
@@ -54,7 +54,8 @@ public class AuctionServiceImpl implements AuctionService {
 
     @Autowired
     private CacheClient cacheClient;
-
+    @Autowired
+    private RedisIDWorker redisIDWorker;
 
 
     /**
@@ -77,7 +78,7 @@ public class AuctionServiceImpl implements AuctionService {
             throw new BusinessException(ResultCode.CONFLICT, MessageConstants.DEPOSIT_ALREADY_PAID);
         }
         BigDecimal depositAmount = item.getDepositAmount();
-        String depositNo = "DEP-" + UUID.randomUUID().toString().replace("-", "");
+        String depositNo = "DEP-" + redisIDWorker.nextId("deposit");
         AuctionDeposit deposit = AuctionDeposit.builder()
                 .depositNo(depositNo)
                 .itemId(itemId)

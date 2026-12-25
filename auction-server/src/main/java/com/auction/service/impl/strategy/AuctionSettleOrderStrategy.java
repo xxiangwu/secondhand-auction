@@ -8,18 +8,21 @@ import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.TradeOrderMapper;
 import com.auction.service.strategy.TradeOrderStrategy;
+import com.auction.utils.RedisIDWorker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Service
 public class AuctionSettleOrderStrategy implements TradeOrderStrategy {
 
     @Autowired
     private TradeOrderMapper tradeOrderMapper;
+    @Autowired
+    private RedisIDWorker redisIDWorker;
+
     @Override
     public SaleMode supportedMode() {
         return SaleMode.AUCTION;
@@ -37,7 +40,7 @@ public class AuctionSettleOrderStrategy implements TradeOrderStrategy {
         if (payableAmount.compareTo(BigDecimal.ZERO) < 0) {
             payableAmount = BigDecimal.ZERO;
         }
-        String orderNo = "ORD" + UUID.randomUUID().toString().replace("-", "");
+        String orderNo = "ORD" + redisIDWorker.nextId("order");
         LocalDateTime now = LocalDateTime.now();
         TradeOrder order = TradeOrder.builder()
                 .orderNo(orderNo)

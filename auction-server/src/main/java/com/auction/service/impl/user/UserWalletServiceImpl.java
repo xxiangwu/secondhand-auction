@@ -17,6 +17,7 @@ import com.auction.mapper.UserWalletMapper;
 import com.auction.mapper.WalletLedgerMapper;
 import com.auction.result.PageResult;
 import com.auction.service.UserWalletService;
+import com.auction.utils.RedisIDWorker;
 import com.auction.vo.LedgerPageQueryVO;
 import com.auction.vo.RechargeVO;
 import com.auction.vo.UserWalletVO;
@@ -32,7 +33,6 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 
 @Service
@@ -45,6 +45,8 @@ public class UserWalletServiceImpl implements UserWalletService {
 
     @Autowired
     private AuctionDepositMapper auctionDepositMapper;
+    @Autowired
+    private RedisIDWorker redisIDWorker;
 
 
     /**
@@ -91,7 +93,7 @@ public class UserWalletServiceImpl implements UserWalletService {
                 .set(UserWallet::getAvailableBalance, newAvailableBalance);
         userWalletMapper.update(null, updateWrapper);
         // 添加流水
-        String bizNo = "RCG-" + UUID.randomUUID().toString().replace("-", "");
+        String bizNo = "RCG-" + redisIDWorker.nextId("recharge");
         WalletLedger ledger = WalletLedger.builder()
                 .userId(userId)
                 .bizNo(bizNo)

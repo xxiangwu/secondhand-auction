@@ -13,13 +13,13 @@ import com.auction.exception.BusinessException;
 import com.auction.mapper.ItemMapper;
 import com.auction.mapper.TradeOrderMapper;
 import com.auction.service.strategy.TradeOrderStrategy;
+import com.auction.utils.RedisIDWorker;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Service
 public class FixedPriceOrderStrategy implements TradeOrderStrategy {
@@ -32,6 +32,9 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
 
     @Autowired
     private CacheClient cacheClient;
+
+    @Autowired
+    private RedisIDWorker redisIDWorker;
 
 
     /**
@@ -66,7 +69,7 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
         }
         cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + item.getId());
         // 3. 生成统一交易订单（15 分钟内有效）
-        String orderNo = "ORD" + UUID.randomUUID().toString().replace("-", "");
+        String orderNo = "ORD" + redisIDWorker.nextId("order");
         LocalDateTime now = LocalDateTime.now();
         TradeOrder order = TradeOrder.builder()
                 .orderNo(orderNo)
