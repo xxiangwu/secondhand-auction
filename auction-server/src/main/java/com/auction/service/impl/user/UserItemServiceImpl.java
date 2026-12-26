@@ -4,16 +4,19 @@ package com.auction.service.impl.user;
 import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
 import com.auction.constant.RedisConstants;
+import com.auction.constant.StatusConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.ItemPageQueryDTO;
 import com.auction.dto.UserItemDTO;
 import com.auction.dto.UserItemEditDTO;
 import com.auction.dto.UserItemPageQueryDTO;
+import com.auction.entity.Category;
 import com.auction.entity.Item;
 import com.auction.enumeration.ItemStatus;
 import com.auction.enumeration.ResultCode;
 import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
+import com.auction.mapper.CategoryMapper;
 import com.auction.mapper.ItemMapper;
 import com.auction.result.PageResult;
 import com.auction.service.UserItemService;
@@ -30,13 +33,24 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class UserItemServiceImpl implements UserItemService {
 
+    /** 公开市场允许按状态筛选的白名单，防止匿名查到待审核/已驳回/已下架商品 */
+    private static final Set<String> PUBLIC_QUERY_STATUSES = Set.of(
+            ItemStatus.ON_SALE.name(),
+            ItemStatus.AUCTIONING.name(),
+            ItemStatus.SOLD.name()
+    );
+
     @Autowired
     private ItemMapper itemMapper;
+
+    @Autowired
+    private CategoryMapper categoryMapper;
 
     @Autowired
     private UserWalletService userWalletService;
@@ -58,6 +72,7 @@ public class UserItemServiceImpl implements UserItemService {
 
         //判断商品出售模式
         SaleMode saleMode = SaleMode.fromCode(userItemDTO.getSaleMode());
+        validateCategory(userItemDTO.getCategoryId());
         validateItemFields(saleMode, userItemDTO.getTitle(), userItemDTO.getFixedPrice(), userItemDTO.getStock(),
                 userItemDTO.getStartPrice(), userItemDTO.getBidIncrement(), userItemDTO.getDepositAmount(), userItemDTO.getAuctionDurationMinutes());
         Item item;
@@ -100,6 +115,10 @@ public class UserItemServiceImpl implements UserItemService {
      */
     @Override
     public PageResult<ItemQueryVO> page(ItemPageQueryDTO itemPageQueryDTO) {
+        if (StringUtils.hasText(itemPageQueryDTO.getStatus())
+                && !PUBLIC_QUERY_STATUSES.contains(itemPageQueryDTO.getStatus())) {
+            itemPageQueryDTO.setStatus(null);
+        }
 
         Page<ItemQueryVO> page = new Page<>(itemPageQueryDTO.getPage(), itemPageQueryDTO.getPageSize());
 
@@ -120,6 +139,14 @@ public class UserItemServiceImpl implements UserItemService {
         ItemQueryVO itemQueryVO = cacheClient.queryWithMutex(RedisConstants.CACHE_ITEM_KEY, id, ItemQueryVO.class, itemMapper::getById, RedisConstants.CACHE_ITEM_TTL, TimeUnit.MINUTES);
         if (itemQueryVO == null){
             throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+        }
+        // 未审核或已驳回的商品仅允许卖家本人查看
+        if (ItemStatus.PENDING_AUDIT.name().equals(itemQueryVO.getStatus())
+                || ItemStatus.REJECTED.name().equals(itemQueryVO.getStatus())) {
+            Long currentUserId = UserContext.getCurrentUserId();
+            if (currentUserId == null || !currentUserId.equals(itemQueryVO.getSellerId())) {
+                throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+            }
         }
         return itemQueryVO;
     }
@@ -145,6 +172,7 @@ public class UserItemServiceImpl implements UserItemService {
         }
         //判断商品的出售模式
         SaleMode saleMode = SaleMode.fromCode(item.getSaleMode());
+        validateCategory(userItemEditDTO.getCategoryId());
         validateItemFields(saleMode, userItemEditDTO.getTitle(), userItemEditDTO.getFixedPrice(), userItemEditDTO.getStock(),
                 userItemEditDTO.getStartPrice(), userItemEditDTO.getBidIncrement(), userItemEditDTO.getDepositAmount(), userItemEditDTO.getAuctionDurationMinutes());
         LambdaUpdateWrapper<Item> updateWrapper = new LambdaUpdateWrapper<>();
@@ -247,6 +275,19 @@ public class UserItemServiceImpl implements UserItemService {
         return new PageResult<>(page.getTotal(), page.getRecords());
     }
 
+
+    /**
+     * 校验分类存在且处于启用状态
+     */
+    private void validateCategory(Long categoryId) {
+        if (categoryId == null) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_CATEGORY_ID);
+        }
+        Category category = categoryMapper.selectById(categoryId);
+        if (category == null || !Integer.valueOf(StatusConstants.ENABLED).equals(category.getStatus())) {
+            throw new BusinessException(ResultCode.CATEGORY_NOT_FOUND);
+        }
+    }
 
     /**
      * 校验商品发布/编辑的通用字段（按交易模式分别校验）

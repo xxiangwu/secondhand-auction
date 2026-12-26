@@ -1,5 +1,19 @@
 import axios from 'axios'
-import { authState, recordApiLog, toast } from '../utils/store'
+import { authState, clearAdminAuth, clearUserAuth, recordApiLog, toast } from '../utils/store'
+
+function handleUnauthorized(scope) {
+  if (scope === 'admin') {
+    if (authState.adminToken) {
+      clearAdminAuth()
+      window.location.hash = '#/admin/login'
+    }
+  } else {
+    if (authState.userToken) {
+      clearUserAuth()
+      window.location.hash = '#/login'
+    }
+  }
+}
 
 function createClient(scope) {
   const client = axios.create({
@@ -38,8 +52,14 @@ function createClient(scope) {
       })
 
       if (isResultObj && body.code !== 200) {
+        if (body.code === 401) {
+          handleUnauthorized(scope)
+        }
         const msg = `[${body.code}] ${body.message || '业务请求失败'}`
-        if (!cfg.silentError) {
+        if (httpStatus === 401 || resBody?.code === 401) {
+        handleUnauthorized(scope)
+      }
+      if (!cfg.silentError) {
           toast.error(msg)
         }
         const err = new Error(msg)
@@ -79,6 +99,9 @@ function createClient(scope) {
         msg = `请求失败 (HTTP ${httpStatus})：${cfg.url}`
       }
 
+      if (httpStatus === 401 || resBody?.code === 401) {
+        handleUnauthorized(scope)
+      }
       if (!cfg.silentError) {
         toast.error(msg)
       }

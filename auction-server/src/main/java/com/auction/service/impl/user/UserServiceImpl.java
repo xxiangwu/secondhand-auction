@@ -139,7 +139,7 @@ public class UserServiceImpl implements UserService {
         sysUserMapper.update(null, new LambdaUpdateWrapper<SysUser>().eq(SysUser::getId, id)
                 .set(SysUser::getNickname, userUpdateDTO.getNickname())
                 .set(SysUser::getPhone, userUpdateDTO.getPhone())
-                .set(SysUser::getAvatarUrl, userUpdateDTO.getAvatarUrl()));
+                .set(StringUtils.hasText(userUpdateDTO.getAvatarUrl()), SysUser::getAvatarUrl, userUpdateDTO.getAvatarUrl()));
     }
 
     /**

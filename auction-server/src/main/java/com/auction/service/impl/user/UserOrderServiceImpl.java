@@ -73,9 +73,10 @@ public class UserOrderServiceImpl implements UserOrderService {
      */
     @Override
     public OrderCreateVO createFixedPriceOrder(Long itemId, OrderActionDTO orderCreateDTO) {
-        //用Redisson分布式锁
-        RLock lock = redissonClient.getLock(RedisConstants.LOCK_ITEM_BUY_KEY + itemId);
-        //获取锁对像
+        Long buyerId = UserContext.getCurrentUserId();
+        // 用 Redisson 分布式锁按 itemId:buyerId 加锁防「一人一单」重复下单；防超卖由 deductStock 原子 CAS 兜底
+        RLock lock = redissonClient.getLock(RedisConstants.LOCK_ITEM_BUY_KEY + itemId + ":" + buyerId);
+        //获取锁对象
         boolean isLock;
         try {
             isLock = lock.tryLock(3, TimeUnit.SECONDS);
@@ -91,7 +92,6 @@ public class UserOrderServiceImpl implements UserOrderService {
             if (item == null) {
                 throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
             }
-            Long buyerId = UserContext.getCurrentUserId();
             String shippingAddress = orderCreateDTO == null ? null : orderCreateDTO.getShippingAddress();
             // 按模式路由到 FixedPriceOrderStrategy
             TradeOrderStrategy strategy = strategyMap.get(SaleMode.FIXED_PRICE);
