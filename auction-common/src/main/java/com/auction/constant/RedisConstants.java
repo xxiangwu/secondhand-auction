@@ -27,6 +27,8 @@ public class RedisConstants {
     public static final Long CACHE_CATEGORY_LIST_TTL = 30L;
 
     public static final String ID_WORKER_KEY = "icr:";
+    public static final String LOCK_ITEM_BUY_KEY = "lock:item:buy:";
+    public static final String LOCK_AUCTION_BID_KEY = "lock:auction:bid:";
 
 
 }

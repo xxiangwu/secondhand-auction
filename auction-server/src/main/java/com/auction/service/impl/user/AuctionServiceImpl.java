@@ -28,14 +28,18 @@ import com.auction.vo.UserDepositVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class AuctionServiceImpl implements AuctionService {
@@ -43,19 +47,20 @@ public class AuctionServiceImpl implements AuctionService {
 
     @Autowired
     private ItemMapper itemMapper;
-
     @Autowired
     private AuctionDepositMapper auctionDepositMapper;
     @Autowired
     private UserWalletService userWalletService;
-
     @Autowired
     private AuctionBidMapper auctionBidMapper;
-
     @Autowired
     private CacheClient cacheClient;
     @Autowired
     private RedisIDWorker redisIDWorker;
+    @Autowired
+    private RedissonClient redissonClient;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
 
     /**
@@ -110,13 +115,85 @@ public class AuctionServiceImpl implements AuctionService {
      * @return
      */
     @Override
-    @Transactional
     public AuctionBidVO bid(Long itemId, AuctionBidDTO auctionBidDTO) {
         BigDecimal bidAmount = auctionBidDTO.getBidAmount();
         if (bidAmount == null || bidAmount.compareTo(BigDecimal.ZERO) <= 0 || bidAmount.scale() > 2) {
             throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_BID_AMOUNT);
         }
         Long userId = UserContext.getCurrentUserId();
+        //用redisson分布式锁
+        RLock lock = redissonClient.getLock(RedisConstants.LOCK_AUCTION_BID_KEY + itemId);
+        boolean isLock;
+        try{
+            isLock = lock.tryLock(3, TimeUnit.SECONDS);
+        }catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(ResultCode.CONFLICT, "系统繁忙，请重试");
+        }
+        if (!isLock) {
+            throw new BusinessException(ResultCode.CONFLICT, "当前出价人数过多，请稍后重试");
+        }
+        try {
+            // 事务在 execute 内部开启并在返回前提交，提交完才会进 finally 释放锁！
+            return transactionTemplate.execute(status -> doBid(itemId, userId, bidAmount));
+        } finally {
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+        }
+
+    }
+
+    /**
+     * 获取竞拍商品出价列表
+     * @param itemId
+     * @param page
+     * @param pageSize
+     * @return
+     */
+    @Override
+    public PageResult<BidPageQueryVO> page(Long itemId, Integer pageCode, Integer pageSize) {
+        Page<BidPageQueryVO> page = new Page<>(pageCode, pageSize);
+        auctionBidMapper.bidPageQuery(page,itemId);
+        return new PageResult<>(page.getTotal(), page.getRecords());
+    }
+
+    /**
+     * 分页查询用户的保证金记录
+     * @param userDepositPageQueryDTO
+     * @return
+     */
+    @Override
+    public PageResult<UserDepositVO> myDeposits(UserDepositPageQueryDTO userDepositPageQueryDTO) {
+        Page<UserDepositVO> page = new Page<>(userDepositPageQueryDTO.getPage(), userDepositPageQueryDTO.getPageSize());
+        auctionDepositMapper.myDeposits(page,UserContext.getCurrentUserId(), userDepositPageQueryDTO);
+        return new PageResult<>(page.getTotal(), page.getRecords());
+    }
+
+
+    /**
+     * 检验竞拍商品状态
+     */
+    private void validateAuctionItemStatus(Item item) {
+        // 1. 查询商品并校验竞拍状态、结拍时间、非卖家本人
+        if (item == null) {
+            throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+        }
+        SaleMode saleMode = SaleMode.fromCode(item.getSaleMode());
+        if (!SaleMode.AUCTION.equals(saleMode)
+                || !ItemStatus.AUCTIONING.name().equals(item.getStatus())
+                || item.getAuctionEndTime() == null
+                || !LocalDateTime.now().isBefore(item.getAuctionEndTime())) {
+            throw new BusinessException(ResultCode.AUCTION_NOT_ACTIVE);
+        }
+        Long userId = UserContext.getCurrentUserId();
+        if (item.getSellerId().equals(userId)) {
+            throw new BusinessException(ResultCode.AUCTION_SELF_BID_FORBIDDEN);
+        }
+
+    }
+
+    private AuctionBidVO doBid(Long itemId, Long userId, BigDecimal bidAmount) {
         LocalDateTime now = LocalDateTime.now();
         // 1. 悲观锁锁住商品行：同一件商品的并发出价在此排队
         Item item = itemMapper.selectOne(
@@ -190,54 +267,5 @@ public class AuctionServiceImpl implements AuctionService {
                 .triggeredExtension(triggeredExtension)
                 .auctionEndTime(newEndTime)
                 .build();
-    }
-
-    /**
-     * 获取竞拍商品出价列表
-     * @param itemId
-     * @param page
-     * @param pageSize
-     * @return
-     */
-    @Override
-    public PageResult<BidPageQueryVO> page(Long itemId, Integer pageCode, Integer pageSize) {
-        Page<BidPageQueryVO> page = new Page<>(pageCode, pageSize);
-        auctionBidMapper.bidPageQuery(page,itemId);
-        return new PageResult<>(page.getTotal(), page.getRecords());
-    }
-
-    /**
-     * 分页查询用户的保证金记录
-     * @param userDepositPageQueryDTO
-     * @return
-     */
-    @Override
-    public PageResult<UserDepositVO> myDeposits(UserDepositPageQueryDTO userDepositPageQueryDTO) {
-        Page<UserDepositVO> page = new Page<>(userDepositPageQueryDTO.getPage(), userDepositPageQueryDTO.getPageSize());
-        auctionDepositMapper.myDeposits(page,UserContext.getCurrentUserId(), userDepositPageQueryDTO);
-        return new PageResult<>(page.getTotal(), page.getRecords());
-    }
-
-
-    /**
-     * 检验竞拍商品状态
-     */
-    private void validateAuctionItemStatus(Item item) {
-        // 1. 查询商品并校验竞拍状态、结拍时间、非卖家本人
-        if (item == null) {
-            throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
-        }
-        SaleMode saleMode = SaleMode.fromCode(item.getSaleMode());
-        if (!SaleMode.AUCTION.equals(saleMode)
-                || !ItemStatus.AUCTIONING.name().equals(item.getStatus())
-                || item.getAuctionEndTime() == null
-                || !LocalDateTime.now().isBefore(item.getAuctionEndTime())) {
-            throw new BusinessException(ResultCode.AUCTION_NOT_ACTIVE);
-        }
-        Long userId = UserContext.getCurrentUserId();
-        if (item.getSellerId().equals(userId)) {
-            throw new BusinessException(ResultCode.AUCTION_SELF_BID_FORBIDDEN);
-        }
-
     }
 }

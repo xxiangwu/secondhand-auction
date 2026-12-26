@@ -24,6 +24,8 @@ import com.auction.vo.OrderVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -57,6 +60,9 @@ public class UserOrderServiceImpl implements UserOrderService {
     @Autowired
     private UserWalletService userWalletService;
 
+    @Autowired
+    private RedissonClient redissonClient;
+
 
     /**
      * 一口价下单订单生产策略路由
@@ -66,26 +72,43 @@ public class UserOrderServiceImpl implements UserOrderService {
      * @return
      */
     @Override
-    @Transactional
     public OrderCreateVO createFixedPriceOrder(Long itemId, OrderActionDTO orderCreateDTO) {
-
-        Item item = itemMapper.selectById(itemId);
-        if (item == null) {
-            throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+        //用Redisson分布式锁
+        RLock lock = redissonClient.getLock(RedisConstants.LOCK_ITEM_BUY_KEY + itemId);
+        //获取锁对像
+        boolean isLock;
+        try {
+            isLock = lock.tryLock(3, TimeUnit.SECONDS);
+        }catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(ResultCode.CONFLICT, "系统繁忙，请重试");
         }
-        Long buyerId = UserContext.getCurrentUserId();
-        String shippingAddress = orderCreateDTO == null ? null : orderCreateDTO.getShippingAddress();
-        // 按模式路由到 FixedPriceOrderStrategy
-        TradeOrderStrategy strategy = strategyMap.get(SaleMode.FIXED_PRICE);
-        TradeOrder order = strategy.createOrder(item, buyerId, shippingAddress);
-        return OrderCreateVO.builder()
-                .orderNo(order.getOrderNo())
-                .itemId(order.getItemId())
-                .totalAmount(order.getTotalAmount())
-                .payableAmount(order.getPayableAmount())
-                .status(order.getStatus())
-                .payExpireTime(order.getPayExpireTime())
-                .build();
+        if (!isLock){
+            throw new BusinessException(ResultCode.CONFLICT);
+        }
+        try{
+            Item item = itemMapper.selectById(itemId);
+            if (item == null) {
+                throw new BusinessException(ResultCode.ITEM_NOT_FOUND);
+            }
+            Long buyerId = UserContext.getCurrentUserId();
+            String shippingAddress = orderCreateDTO == null ? null : orderCreateDTO.getShippingAddress();
+            // 按模式路由到 FixedPriceOrderStrategy
+            TradeOrderStrategy strategy = strategyMap.get(SaleMode.FIXED_PRICE);
+            TradeOrder order = strategy.createOrder(item, buyerId, shippingAddress);
+            return OrderCreateVO.builder()
+                    .orderNo(order.getOrderNo())
+                    .itemId(order.getItemId())
+                    .totalAmount(order.getTotalAmount())
+                    .payableAmount(order.getPayableAmount())
+                    .status(order.getStatus())
+                    .payExpireTime(order.getPayExpireTime())
+                    .build();
+        }finally {
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+        }
     }
 
     /**

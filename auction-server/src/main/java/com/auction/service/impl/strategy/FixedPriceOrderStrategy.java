@@ -14,8 +14,10 @@ import com.auction.mapper.ItemMapper;
 import com.auction.mapper.TradeOrderMapper;
 import com.auction.service.strategy.TradeOrderStrategy;
 import com.auction.utils.RedisIDWorker;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -54,14 +56,26 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
      * @return 生成的统一交易订单
      */
     @Override
+    @Transactional
     public TradeOrder createOrder(Item item, Long buyerId, String shippingAddress ) {
         if (SaleMode.fromCode(item.getSaleMode()) != SaleMode.FIXED_PRICE
                 || !ItemStatus.ON_SALE.name().equals(item.getStatus())) {
             throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
         }
         if (item.getSellerId().equals(buyerId)) {
-            throw new BusinessException(ResultCode.FORBIDDEN, MessageConstants.CANNOT_BUY_OWN_AUCTION);
+            throw new BusinessException(ResultCode.FORBIDDEN, MessageConstants.CANNOT_BUY_OWN_ITEM);
         }
+
+        //判断订单是否已经存在
+        //一人一单
+        Long count = tradeOrderMapper.selectCount(new LambdaQueryWrapper<TradeOrder>()
+                .eq(TradeOrder::getItemId, item.getId())
+                .eq(TradeOrder::getBuyerId, buyerId)
+                .eq(TradeOrder::getStatus, OrderStatus.PENDING_PAY.name()));
+        if (count > 0) {
+            throw new BusinessException(ResultCode.CONFLICT, MessageConstants.ALREADY_HAVE_PENDING_ORDER);
+        }
+
         // 2. CAS 原子扣库存（stock > 0 防超卖，扣到 0 自动变 SOLD）
         int rows = itemMapper.deductStock(item.getId());
         if (rows == 0) {
