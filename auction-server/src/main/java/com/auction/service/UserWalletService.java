@@ -2,6 +2,7 @@ package com.auction.service;
 
 import com.auction.dto.LedgerPageQueryDTO;
 import com.auction.dto.RechargeDTO;
+import com.auction.entity.AuctionDeposit;
 import com.auction.result.PageResult;
 import com.auction.vo.LedgerPageQueryVO;
 import com.auction.vo.RechargeVO;
@@ -20,6 +21,10 @@ public interface UserWalletService {
     PageResult<LedgerPageQueryVO> page(LedgerPageQueryDTO ledgerPageQueryDTO);
 
     void refundItemDeposits(Long itemId, Long excludeUserId, String remark);
+
+    void refundItemDepositsAsync(Long itemId, Long excludeUserId, String remark);
+
+    void refundSingleDepositWithTx(AuctionDeposit deposit, String remark);
 
     void freezeDeposit(Long userId, String depositNo, BigDecimal amount, String remark);
 

@@ -24,18 +24,24 @@ import com.auction.vo.UserWalletVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 
 
 @Service
+@Slf4j
 public class UserWalletServiceImpl implements UserWalletService {
 
     @Autowired
@@ -47,6 +53,13 @@ public class UserWalletServiceImpl implements UserWalletService {
     private AuctionDepositMapper auctionDepositMapper;
     @Autowired
     private RedisIDWorker redisIDWorker;
+
+    @Autowired
+    @Qualifier("refundExecutor")
+    private ExecutorService refundExecutor;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
 
     /**
@@ -154,52 +167,92 @@ public class UserWalletServiceImpl implements UserWalletService {
                         .ne(excludeUserId != null, AuctionDeposit::getUserId, excludeUserId)
                         .orderByAsc(AuctionDeposit::getUserId)
         );
-        LocalDateTime now = LocalDateTime.now();
         for (AuctionDeposit deposit : deposits) {
-            // 2. CAS 把保证金状态从 FROZEN 改为 REFUNDED（防重复退还）
-            int rows = auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
-                    .eq(AuctionDeposit::getId, deposit.getId())
-                    .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
-                    .set(AuctionDeposit::getStatus, DepositStatus.REFUNDED.name())
-                    .set(AuctionDeposit::getRefundTime, now));
-            if (rows == 0) {
-                continue; // 已经被别的流程退过了，跳过
-            }
-            // 3. 悲观锁锁住该用户的钱包，冻结余额减少、可用余额增加
-            UserWallet wallet = userWalletMapper.selectOne(new LambdaQueryWrapper<UserWallet>()
-                    .eq(UserWallet::getUserId, deposit.getUserId())
-                    .last("FOR UPDATE"));
-            if (wallet == null) {
-                throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
-            }
-
-            // 2. 校验冻结余额是否足够
-            BigDecimal amount = deposit.getAmount();
-            if (wallet.getFrozenBalance().compareTo(amount) < 0) {
-                throw new BusinessException(ResultCode.CONFLICT, MessageConstants.FROZEN_BALANCE_INSUFFICIENT);
-            }
-            BigDecimal newAvailable = wallet.getAvailableBalance().add(amount);
-            BigDecimal newFrozen = wallet.getFrozenBalance().subtract(amount);
-            userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
-                    .eq(UserWallet::getUserId, deposit.getUserId())
-                    .set(UserWallet::getAvailableBalance, newAvailable)
-                    .set(UserWallet::getFrozenBalance, newFrozen));
-            // 4. 写资金流水
-            WalletLedger ledger = WalletLedger.builder()
-                    .userId(deposit.getUserId())
-                    .bizNo(deposit.getDepositNo())
-                    .bizType(LedgerBizType.UNFREEZE_REFUND.name())
-                    .amount(amount)
-                    .availableChange(amount)          // 可用 +amount
-                    .frozenChange(amount.negate())    // 冻结 -amount
-                    .availableBalanceAfter(newAvailable)
-                    .frozenBalanceAfter(newFrozen)
-                    .remark(remark)
-                    .build();
-            walletLedgerMapper.insert(ledger);
+            refundSingleDeposit(deposit, remark);
         }
     }
 
+    @Override
+    public void refundItemDepositsAsync(Long itemId, Long excludeUserId, String remark) {
+        // 1. 查出该商品下所有冻结中的保证金（按 userId 升序防死锁）
+        List<AuctionDeposit> deposits = auctionDepositMapper.selectList(
+                new LambdaQueryWrapper<AuctionDeposit>()
+                        .eq(AuctionDeposit::getItemId, itemId)
+                        .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
+                        .ne(excludeUserId != null, AuctionDeposit::getUserId, excludeUserId)
+                        .orderByAsc(AuctionDeposit::getUserId)
+        );
+        for (AuctionDeposit deposit : deposits){
+            CompletableFuture.runAsync(() -> refundSingleDepositWithTx(deposit, remark),
+                    refundExecutor).exceptionally(e -> {
+                        log.error("异步退还保证金失败, depositNo={}, userId={}", deposit.getDepositNo(), deposit.getUserId(), e);
+                        return null;
+                    });
+        }
+
+    }
+
+    @Override
+    public void refundSingleDepositWithTx(AuctionDeposit deposit, String remark) {
+        transactionTemplate.executeWithoutResult(status -> refundSingleDeposit(deposit, remark));
+    }
+
+
+    /**
+     * 退还单个保证金
+     */
+    private void refundSingleDeposit(AuctionDeposit deposit, String remark) {
+        int rows = auctionDepositMapper.update(null, new LambdaUpdateWrapper<AuctionDeposit>()
+                .eq(AuctionDeposit::getId, deposit.getId())
+                .eq(AuctionDeposit::getStatus, DepositStatus.FROZEN.name())
+                .set(AuctionDeposit::getStatus, DepositStatus.REFUNDED.name())
+                .set(AuctionDeposit::getRefundTime, LocalDateTime.now()));
+        if (rows == 0) {
+            return; // 已经被别的流程退过了，跳过
+        }
+        // 3. 悲观锁锁住该用户的钱包，冻结余额减少、可用余额增加
+        UserWallet wallet = userWalletMapper.selectOne(new LambdaQueryWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, deposit.getUserId())
+                .last("FOR UPDATE"));
+        if (wallet == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, MessageConstants.WALLET_ACCOUNT_NOT_EXIST);
+        }
+
+        // 2. 校验冻结余额是否足够
+        BigDecimal amount = deposit.getAmount();
+        if (wallet.getFrozenBalance().compareTo(amount) < 0) {
+            throw new BusinessException(ResultCode.CONFLICT, MessageConstants.FROZEN_BALANCE_INSUFFICIENT);
+        }
+        BigDecimal newAvailable = wallet.getAvailableBalance().add(amount);
+        BigDecimal newFrozen = wallet.getFrozenBalance().subtract(amount);
+        userWalletMapper.update(null, new LambdaUpdateWrapper<UserWallet>()
+                .eq(UserWallet::getUserId, deposit.getUserId())
+                .set(UserWallet::getAvailableBalance, newAvailable)
+                .set(UserWallet::getFrozenBalance, newFrozen));
+        // 4. 写资金流水
+        WalletLedger ledger = WalletLedger.builder()
+                .userId(deposit.getUserId())
+                .bizNo(deposit.getDepositNo())
+                .bizType(LedgerBizType.UNFREEZE_REFUND.name())
+                .amount(amount)
+                .availableChange(amount)          // 可用 +amount
+                .frozenChange(amount.negate())    // 冻结 -amount
+                .availableBalanceAfter(newAvailable)
+                .frozenBalanceAfter(newFrozen)
+                .remark(remark)
+                .build();
+        walletLedgerMapper.insert(ledger);
+        log.info("退还保证金成功, depositNo={}, userId={}, thread={}",
+                deposit.getDepositNo(), deposit.getUserId(), Thread.currentThread().getName());
+    }
+
+    /**
+     * 冻结保证金
+     * @param userId
+     * @param depositNo
+     * @param amount
+     * @param remark
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void freezeDeposit(Long userId, String depositNo, BigDecimal amount, String remark) {

@@ -22,4 +22,17 @@
         </where>
         ORDER BY d.create_time DESC
     </select>
+
+    <select id="selectPendingRefundDeposits" resultType="com.auction.entity.AuctionDeposit">
+        SELECT d.*
+        FROM auction_deposit d
+        JOIN item i ON d.item_id = i.id
+        WHERE d.status = 'FROZEN'
+          AND (
+              i.status IN ('UNSOLD', 'CLOSED')
+              OR (i.status = 'SOLD' AND d.user_id != i.current_bidder_id)
+          )
+          AND i.update_time &lt;= DATE_SUB(NOW(), INTERVAL 1 MINUTE)
+        LIMIT 100
+    </select>
 </mapper>

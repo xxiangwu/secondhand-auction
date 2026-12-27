@@ -93,12 +93,11 @@
         </dependency>
 
 
-        <!-- 第 5 周接入 WebSocket 实时推价时取消下方注释即可：
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
-        -->
+
 
         <!-- 测试 -->
         <dependency>

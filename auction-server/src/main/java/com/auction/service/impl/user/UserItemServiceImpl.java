@@ -29,6 +29,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -252,7 +254,12 @@ public class UserItemServiceImpl implements UserItemService {
                 if (rows == 0){
                     throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
                 }
-                userWalletService.refundItemDeposits(id, null, "商品已关闭");
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        userWalletService.refundItemDepositsAsync(id, null, "商品已关闭退还保证金");
+                    }
+                });
             }else {
                 throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
             }

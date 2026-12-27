@@ -24,6 +24,8 @@ import jakarta.annotation.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -155,7 +157,12 @@ public class AuditItemServiceImpl implements AuditItemService {
         itemMapper.update(null, updateWrapper);
         //竞拍中的商品要退还保证金
         if (ItemStatus.AUCTIONING.name().equals(item.getStatus())){
-            userWalletService.refundItemDeposits(id, null, "商品被管理员强制下架");
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    userWalletService.refundItemDepositsAsync(id, null, "商品被管理员强制下架退还保证金");
+                }
+            });
         }
         cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + id);
     }

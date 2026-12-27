@@ -81,6 +81,11 @@
                 </div>
               </div>
               <div style="text-align: right; font-size: 12px;">
+                <div>
+                  <span :style="{ color: wsConnected ? '#bbf7d0' : '#fde68a' }">
+                    {{ wsConnected ? '● 实时推价已连接' : '○ 实时连接未建立' }}
+                  </span>
+                </div>
                 <div>结拍：{{ item.auctionEndTime || '--' }}</div>
                 <div>防偷塔延时：{{ item.extendCount || 0 }} 次</div>
               </div>
@@ -183,7 +188,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   createFixedPriceOrder,
@@ -206,7 +211,10 @@ const submitting = ref(false)
 const shippingAddress = ref('')
 const bidAmount = ref('')
 const nowMs = ref(Date.now())
+const wsConnected = ref(false)
 let timer = null
+let ws = null
+let wsItemId = null
 
 const minNextBid = computed(() => {
   if (!item.value) return 0
@@ -223,6 +231,9 @@ async function loadDetail() {
     if (item.value?.saleMode === 2) {
       bidAmount.value = minNextBid.value
       await loadBids()
+      connectWebSocket()
+    } else {
+      closeWebSocket()
     }
   } catch {
     item.value = null
@@ -235,9 +246,77 @@ async function loadBids() {
   try {
     const res = await pageItemBids(itemId.value, { page: 1, pageSize: 20 })
     bids.value = res?.records || []
+    if (item.value && bids.value.length > 0 && bids.value[0].bidderNickname) {
+      item.value.currentBidderNickname = bids.value[0].bidderNickname
+    }
   } catch {
     bids.value = []
   }
+}
+
+function connectWebSocket() {
+  const currentId = String(itemId.value || '')
+  if (!currentId) return
+  if (ws && wsItemId === currentId && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    return
+  }
+  closeWebSocket()
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const url = `${protocol}//${window.location.host}/ws/auctions/${currentId}`
+  wsItemId = currentId
+  const socket = new WebSocket(url)
+  ws = socket
+
+  socket.onopen = () => {
+    if (ws === socket) wsConnected.value = true
+  }
+  socket.onclose = () => {
+    if (ws === socket) wsConnected.value = false
+  }
+  socket.onerror = () => {
+    if (ws === socket) wsConnected.value = false
+  }
+  socket.onmessage = async (event) => {
+    if (!item.value) return
+    try {
+      const msg = JSON.parse(event.data)
+      if (String(msg.itemId) !== String(itemId.value)) return
+      // 防乱序：只应用更新的出价次数
+      if (msg.bidCount != null && (item.value.bidCount || 0) >= msg.bidCount) return
+
+      item.value.currentBidPrice = msg.currentBidPrice
+      item.value.bidCount = msg.bidCount
+      if (msg.auctionEndTime) {
+        item.value.auctionEndTime = msg.auctionEndTime
+      }
+      if (msg.triggeredExtension === 1) {
+        item.value.extendCount = (item.value.extendCount || 0) + 1
+      }
+      if (!bidAmount.value || Number(bidAmount.value) < minNextBid.value) {
+        bidAmount.value = minNextBid.value
+      }
+      // 非本人提交弹窗期间，提示围观买家有新出价
+      if (!submitting.value) {
+        if (msg.triggeredExtension === 1) {
+          toast.info(`有新出价 ¥${formatMoney(msg.currentBidPrice)}，触发防偷塔延时至 ${msg.auctionEndTime}`)
+        } else {
+          toast.info(`最新出价更新：¥${formatMoney(msg.currentBidPrice)}（第 ${msg.bidCount} 次出价）`)
+        }
+      }
+      await loadBids()
+    } catch {
+      // 忽略非 JSON 消息
+    }
+  }
+}
+
+function closeWebSocket() {
+  if (ws) {
+    ws.close()
+    ws = null
+  }
+  wsItemId = null
+  wsConnected.value = false
 }
 
 function loadAll() {
@@ -296,6 +375,11 @@ async function handleSubmitBid() {
   }
 }
 
+watch(itemId, () => {
+  closeWebSocket()
+  loadDetail()
+})
+
 onMounted(() => {
   loadDetail()
   timer = setInterval(() => {
@@ -305,6 +389,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
+  closeWebSocket()
 })
 </script>
 

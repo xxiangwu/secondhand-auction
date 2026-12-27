@@ -29,6 +29,8 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -373,6 +375,7 @@ public class UserOrderServiceImpl implements UserOrderService {
                 || now.isBefore(item.getAuctionEndTime())) {
             return;
         }
+
         Long winnerId = item.getCurrentBidderId();
         if (winnerId != null) {
             // 2A. 有人出价：商品改为 SOLD -> 策略模式生成中标单 -> 退还落标者保证金（跳过 winnerId）
@@ -381,14 +384,19 @@ public class UserOrderServiceImpl implements UserOrderService {
                     .set(Item::getStatus, ItemStatus.SOLD.name()));
             TradeOrderStrategy strategy = strategyMap.get(SaleMode.AUCTION);
             strategy.createOrder(item, winnerId, null);
-            userWalletService.refundItemDeposits(itemId, winnerId, "竞拍落标退还保证金");
         } else {
             // 2B. 无人出价：流拍 UNSOLD -> 退还所有已交保证金（excludeUserId 传 null）
             itemMapper.update(null, new LambdaUpdateWrapper<Item>()
                     .eq(Item::getId, itemId)
                     .set(Item::getStatus, ItemStatus.UNSOLD.name()));
-            userWalletService.refundItemDeposits(itemId, null, "竞拍流拍退还保证金");
         }
+        String refundRemark = (winnerId != null) ? "竞拍落标退还保证金" : "竞拍流拍退还保证金";
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                userWalletService.refundItemDepositsAsync(itemId, winnerId, refundRemark);
+            }
+        });
         cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + itemId);
 
     }

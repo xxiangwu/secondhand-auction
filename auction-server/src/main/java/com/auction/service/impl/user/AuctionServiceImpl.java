@@ -25,6 +25,7 @@ import com.auction.vo.AuctionBidVO;
 import com.auction.vo.AuctionDepositVO;
 import com.auction.vo.BidPageQueryVO;
 import com.auction.vo.UserDepositVO;
+import com.auction.websocket.AuctionWebSocket;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -61,6 +62,8 @@ public class AuctionServiceImpl implements AuctionService {
     private RedissonClient redissonClient;
     @Autowired
     private TransactionTemplate transactionTemplate;
+    @Autowired
+    private AuctionWebSocket auctionWebSocket;
 
 
     /**
@@ -133,21 +136,25 @@ public class AuctionServiceImpl implements AuctionService {
         if (!isLock) {
             throw new BusinessException(ResultCode.CONFLICT, "当前出价人数过多，请稍后重试");
         }
+        AuctionBidVO result;
         try {
             // 事务在 execute 内部开启并在返回前提交，提交完才会进 finally 释放锁！
-            return transactionTemplate.execute(status -> doBid(itemId, userId, bidAmount));
+            result = transactionTemplate.execute(status -> doBid(itemId, userId, bidAmount));
         } finally {
             if (lock.isHeldByCurrentThread()) {
                 lock.unlock();
             }
         }
+        if (result != null){
+            AuctionWebSocket.broadcast(itemId, result);}
+        return result;
 
     }
 
     /**
      * 获取竞拍商品出价列表
      * @param itemId
-     * @param page
+     * @param pageCode
      * @param pageSize
      * @return
      */
