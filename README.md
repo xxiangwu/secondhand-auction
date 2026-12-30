@@ -132,5 +132,5 @@ mvn -pl auction-server -am spring-boot:run
 
 ## 6. 详细设计文档
 
-- 架构设计与第 3–6 周演进记录：[DESIGN.md](./DESIGN.md)（包含商品 / 订单 / 保证金状态机、资金流水记账与对账规则、核心 SQL 与并发设计取舍）
+- 架构设计：[DESIGN.md](./DESIGN.md)（包含商品 / 订单 / 保证金状态机、资金流水记账与对账规则、核心 SQL 与并发设计取舍）
 - 离线接口文档：`docs/二手交易拍卖平台-用户端接口.html`、`docs/二手交易拍卖平台-管理端接口.html`
