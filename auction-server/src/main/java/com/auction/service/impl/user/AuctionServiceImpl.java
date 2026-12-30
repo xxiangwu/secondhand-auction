@@ -2,6 +2,7 @@ package com.auction.service.impl.user;
 
 import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.MqConstants;
 import com.auction.constant.RedisConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.AuctionBidDTO;
@@ -17,6 +18,7 @@ import com.auction.exception.BusinessException;
 import com.auction.mapper.AuctionBidMapper;
 import com.auction.mapper.AuctionDepositMapper;
 import com.auction.mapper.ItemMapper;
+import com.auction.mq.MqMessageProducer;
 import com.auction.result.PageResult;
 import com.auction.service.AuctionService;
 import com.auction.service.UserWalletService;
@@ -62,8 +64,9 @@ public class AuctionServiceImpl implements AuctionService {
     private RedissonClient redissonClient;
     @Autowired
     private TransactionTemplate transactionTemplate;
+
     @Autowired
-    private AuctionWebSocket auctionWebSocket;
+    private MqMessageProducer mqMessageProducer;
 
 
     /**
@@ -144,6 +147,9 @@ public class AuctionServiceImpl implements AuctionService {
             if (lock.isHeldByCurrentThread()) {
                 lock.unlock();
             }
+        }
+        if (result != null && Integer.valueOf(1).equals(result.getTriggeredExtension())) {
+            mqMessageProducer.sendDelayAfterCommit(MqConstants.AUCTION_SETTLE_TOPIC, String.valueOf(itemId), String.valueOf(itemId), result.getAuctionEndTime().plusSeconds(1));
         }
         if (result != null){
             AuctionWebSocket.broadcast(itemId, result);}

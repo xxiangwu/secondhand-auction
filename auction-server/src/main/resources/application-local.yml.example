@@ -7,6 +7,11 @@ auction:
     database: secondhand_auction
     username: root
     password: your-mysql-password
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password: ""
+    database: 0
   jwt:
     # HS256 签名密钥，至少 32 个字符，随便写一串足够长的随机字符串即可
     secret: change-me-to-a-random-string-at-least-32-chars

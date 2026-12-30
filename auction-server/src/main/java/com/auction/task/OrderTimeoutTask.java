@@ -21,8 +21,8 @@ public class OrderTimeoutTask {
     private TradeOrderMapper tradeOrderMapper;
     @Autowired
     private UserOrderService userOrderService;
-    /** 每分钟扫描超时未支付、超时未发货、超时自动确认收货的订单 */
-    @Scheduled(cron = "0 * * * * *")
+    /** 每5分钟扫描超时未支付、超时未发货、超时自动确认收货的订单 */
+    @Scheduled(cron = "0 */5 * * * *")
     public void processTimeoutOrders() {
         LocalDateTime now = LocalDateTime.now();
         // 1. 待支付超时（命中 idx_status_pay_expire）

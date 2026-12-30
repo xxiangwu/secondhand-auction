@@ -30,8 +30,8 @@ public class AuctionScheduleTask {
     @Autowired
     private UserWalletService userWalletService;
 
-    /** 每 15 秒扫描已到结拍时间的竞拍商品（命中 idx_auction_end 索引） */
-    @Scheduled(cron = "0/15 * * * * ?")
+    /** 每5分钟扫描已到结拍时间的竞拍商品（命中 idx_auction_end 索引） */
+    @Scheduled(cron = "0 */5 * * * *")
     public void settleExpiredAuctions() {
         List<Item> expiredItems = itemMapper.selectList(
                 new LambdaQueryWrapper<Item>()

@@ -1,5 +1,6 @@
 package com.auction.service.impl.strategy;
 
+import com.auction.constant.MqConstants;
 import com.auction.entity.Item;
 import com.auction.entity.TradeOrder;
 import com.auction.enumeration.OrderStatus;
@@ -7,6 +8,7 @@ import com.auction.enumeration.ResultCode;
 import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.TradeOrderMapper;
+import com.auction.mq.MqMessageProducer;
 import com.auction.service.strategy.TradeOrderStrategy;
 import com.auction.utils.RedisIDWorker;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +24,9 @@ public class AuctionSettleOrderStrategy implements TradeOrderStrategy {
     private TradeOrderMapper tradeOrderMapper;
     @Autowired
     private RedisIDWorker redisIDWorker;
+
+    @Autowired
+    private MqMessageProducer mqMessageProducer;
 
     @Override
     public SaleMode supportedMode() {
@@ -55,6 +60,7 @@ public class AuctionSettleOrderStrategy implements TradeOrderStrategy {
                 .payExpireTime(now.plusHours(24))   // 竞拍中标单 24 小时内付尾款
                 .build();
         tradeOrderMapper.insert(order);
+        mqMessageProducer.sendDelayAfterCommit(MqConstants.ORDER_TIMEOUT_TOPIC, orderNo, orderNo, order.getPayExpireTime());
         return order;
     }
 }

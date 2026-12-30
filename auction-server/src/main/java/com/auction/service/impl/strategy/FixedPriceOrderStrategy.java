@@ -2,6 +2,7 @@ package com.auction.service.impl.strategy;
 
 import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.MqConstants;
 import com.auction.constant.RedisConstants;
 import com.auction.entity.Item;
 import com.auction.entity.TradeOrder;
@@ -12,6 +13,7 @@ import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.ItemMapper;
 import com.auction.mapper.TradeOrderMapper;
+import com.auction.mq.MqMessageProducer;
 import com.auction.service.strategy.TradeOrderStrategy;
 import com.auction.utils.RedisIDWorker;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -37,6 +39,9 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
 
     @Autowired
     private RedisIDWorker redisIDWorker;
+
+    @Autowired
+    private MqMessageProducer mqMessageProducer;
 
 
     /**
@@ -99,6 +104,7 @@ public class FixedPriceOrderStrategy implements TradeOrderStrategy {
                 .payExpireTime(now.plusMinutes(15))
                 .build();
         tradeOrderMapper.insert(order);
+        mqMessageProducer.sendDelayAfterCommit(MqConstants.ORDER_TIMEOUT_TOPIC, orderNo, orderNo, order.getPayExpireTime());
         return order;
 
 

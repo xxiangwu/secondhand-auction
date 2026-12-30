@@ -2,6 +2,7 @@ package com.auction.service.impl.admin;
 
 import com.auction.cache.CacheClient;
 import com.auction.constant.MessageConstants;
+import com.auction.constant.MqConstants;
 import com.auction.constant.RedisConstants;
 import com.auction.context.UserContext;
 import com.auction.dto.AdminItemPageQueryDTO;
@@ -13,6 +14,7 @@ import com.auction.enumeration.ResultCode;
 import com.auction.enumeration.SaleMode;
 import com.auction.exception.BusinessException;
 import com.auction.mapper.ItemMapper;
+import com.auction.mq.MqMessageProducer;
 import com.auction.result.PageResult;
 import com.auction.service.AuditItemService;
 import com.auction.service.UserWalletService;
@@ -40,6 +42,9 @@ public class AuditItemServiceImpl implements AuditItemService {
 
     @Resource
     private CacheClient cacheClient;
+
+    @Autowired
+    private MqMessageProducer mqMessageProducer;
 
 
 
@@ -100,6 +105,7 @@ public class AuditItemServiceImpl implements AuditItemService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        LocalDateTime auctionEndTime = null;
         LambdaUpdateWrapper<Item> updateWrapper = new LambdaUpdateWrapper<>();
         updateWrapper.eq(Item::getId, id).eq(Item::getStatus, ItemStatus.PENDING_AUDIT.name())
                 .set(Item::getAuditorId, UserContext.getCurrentUserId())
@@ -114,9 +120,10 @@ public class AuditItemServiceImpl implements AuditItemService {
                 if (item.getAuctionDurationMinutes() == null || item.getAuctionDurationMinutes() <= 0) {
                     throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_AUCTION_DURATION_TIME);
                 }
+                auctionEndTime = now.plusMinutes(item.getAuctionDurationMinutes());
                 updateWrapper.set(Item::getStatus, ItemStatus.AUCTIONING.name())
                         .set(Item::getAuctionStartTime, now)
-                        .set(Item::getAuctionEndTime, now.plusMinutes(item.getAuctionDurationMinutes()));
+                        .set(Item::getAuctionEndTime, auctionEndTime);
             } else {
                 throw new BusinessException(ResultCode.BAD_REQUEST, MessageConstants.INVALID_SALE_MODE);
             }
@@ -124,6 +131,9 @@ public class AuditItemServiceImpl implements AuditItemService {
         int rows = itemMapper.update(null, updateWrapper);
         if (rows == 0) {
             throw new BusinessException(ResultCode.ITEM_STATUS_INVALID);
+        }
+        if (auctionEndTime != null){
+            mqMessageProducer.sendDelayAfterCommit(MqConstants.AUCTION_SETTLE_TOPIC, String.valueOf(id), String.valueOf(id), auctionEndTime.plusSeconds(1));
         }
         cacheClient.deleteAfterCommit(RedisConstants.CACHE_ITEM_KEY + id);
     }
