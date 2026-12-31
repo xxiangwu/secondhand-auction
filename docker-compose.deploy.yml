@@ -1,0 +1,172 @@
+# 全容器化部署编排文件（适用于 Ubuntu arm64 / amd64 虚拟机或云服务器）
+# 启动命令：
+#   cp docker/.env.example docker/.env   # 按需修改密码与 OSS 配置
+#   docker compose -f docker-compose.deploy.yml --env-file docker/.env up -d --build
+
+services:
+  # 1. MySQL 8（首次启动自动执行 sql/schema.sql 建库、建表并导入测试数据）
+  mysql:
+    image: mysql:8.0
+    container_name: auction-mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --innodb-buffer-pool-size=128M
+    ports:
+      # 左边是虚拟机端口（3306 已被占用，换成 3307），右边是容器端口
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - auction-deploy-net
+
+  # 2. Redis 7（开启 AOF 持久化与密码认证）
+  redis:
+    image: redis:7-alpine
+    container_name: auction-redis
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD}
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      # 同上，换成 6380，防止虚拟机的 6379 也被占用
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - auction-deploy-net
+
+  # 3. RocketMQ NameServer
+  rmqnamesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: auction-rmqnamesrv
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      JAVA_OPT_EXT: -Xms128m -Xmx256m -Xmn128m
+    command: sh mqnamesrv
+    networks:
+      - auction-deploy-net
+
+  # 4. RocketMQ Broker（开启 5.x 时间轮延迟消息，容器内网自动互通）
+  rmqbroker:
+    image: apache/rocketmq:5.3.1
+    container_name: auction-rmqbroker
+    user: root
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      NAMESRV_ADDR: rmqnamesrv:9876
+      JAVA_OPT_EXT: -Xms256m -Xmx512m -Xmn128m
+    volumes:
+      - ./docker/rocketmq/broker-deploy.conf:/home/rocketmq/rocketmq-5.3.1/conf/broker.conf:ro
+      # Broker 以 root 运行，数据写在 /root/store，卷挂在这里重建容器才不丢消息
+      - rmq_deploy_store:/root/store
+    command: sh mqbroker -c /home/rocketmq/rocketmq-5.3.1/conf/broker.conf
+    depends_on:
+      - rmqnamesrv
+    networks:
+      - auction-deploy-net
+
+  # 5. RocketMQ 可视化控制台 Dashboard（访问 http://<虚拟机IP>:8180）
+  rmqdashboard:
+    image: apacherocketmq/rocketmq-dashboard:latest
+    container_name: auction-rmqdashboard
+    restart: unless-stopped
+    ports:
+      - "8180:8082"
+    environment:
+      TZ: Asia/Shanghai
+      JAVA_OPTS: -Drocketmq.namesrv.addr=rmqnamesrv:9876 -Xms128m -Xmx256m
+    depends_on:
+      - rmqbroker
+    networks:
+      - auction-deploy-net
+
+  # 6. Spring Boot 后端服务（访问 Knife4j：http://<虚拟机IP>:8080/doc.html）
+  auction-backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    image: secondhand-auction-backend:1.0
+    container_name: auction-backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      AUCTION_DATASOURCE_HOST: mysql
+      AUCTION_DATASOURCE_PORT: 3306
+      AUCTION_DATASOURCE_DATABASE: secondhand_auction
+      AUCTION_DATASOURCE_USERNAME: root
+      AUCTION_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      AUCTION_REDIS_HOST: redis
+      AUCTION_REDIS_PORT: 6379
+      AUCTION_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      AUCTION_REDIS_DATABASE: 0
+      AUCTION_JWT_SECRET: ${AUCTION_JWT_SECRET}
+      AUCTION_ALIOSS_ENDPOINT: ${AUCTION_ALIOSS_ENDPOINT}
+      AUCTION_ALIOSS_BUCKET_NAME: ${AUCTION_ALIOSS_BUCKET_NAME}
+      AUCTION_ALIOSS_ACCESS_KEY_ID: ${AUCTION_ALIOSS_ACCESS_KEY_ID}
+      AUCTION_ALIOSS_ACCESS_KEY_SECRET: ${AUCTION_ALIOSS_ACCESS_KEY_SECRET}
+      ROCKETMQ_NAME_SERVER: rmqnamesrv:9876
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rmqbroker:
+        condition: service_started
+    networks:
+      - auction-deploy-net
+
+  # 7. Nginx + Vue 3 前端（访问入口：http://<虚拟机IP>:8888）
+  auction-frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    image: secondhand-auction-frontend:1.0
+    container_name: auction-frontend
+    restart: unless-stopped
+    ports:
+      - "8888:80"
+    depends_on:
+      - auction-backend
+    networks:
+      - auction-deploy-net
+
+networks:
+  auction-deploy-net:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
+  rmq_deploy_store:

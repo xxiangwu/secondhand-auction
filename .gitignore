@@ -23,6 +23,7 @@ Thumbs.db
 
 # Local secrets & logs (切勿把数据库密码和阿里云 AK/SK 提交到 GitHub)
 **/application-local.yml
+docker/.env
 logs/
 *.log
 

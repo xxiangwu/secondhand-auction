@@ -4,7 +4,7 @@
 -- 所有时间字段统一使用 *_time 命名规范
 -- 当前为 v3 结构；已有旧版本数据库的，按顺序执行 migrate_v2.sql、migrate_v3.sql 升级
 -- ============================================================
-
+SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS `secondhand_auction` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE `secondhand_auction`;
 

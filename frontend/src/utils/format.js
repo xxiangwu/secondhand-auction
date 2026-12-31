@@ -74,7 +74,8 @@ export const AUCTION_DURATION_OPTIONS = [10, 30, 60, 360, 720, 1440, 4320, 10080
 
 export function formatCountdown(endTimeStr, nowMs) {
   if (!endTimeStr) return '--'
-  const endMs = new Date(String(endTimeStr).replace(' ', 'T')).getTime()
+  // 后端返回的是北京时间，补上 +08:00，浏览器在哪个时区倒计时都准
+  const endMs = new Date(String(endTimeStr).replace(' ', 'T') + '+08:00').getTime()
   if (Number.isNaN(endMs)) return endTimeStr
   const diff = endMs - nowMs
   if (diff <= 0) return '已结拍'

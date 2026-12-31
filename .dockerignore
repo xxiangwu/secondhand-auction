@@ -1,0 +1,10 @@
+.git
+.idea
+.DS_Store
+docs
+jmx
+logs
+*.log
+frontend/node_modules
+docker/.env
+**/application-local.yml

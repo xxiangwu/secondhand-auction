@@ -1,0 +1,15 @@
+FROM eclipse-temurin:21-jre
+
+WORKDIR /app
+
+# 统一容器时区为东八区（与 MySQL / RocketMQ 保持一致）
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+# 拷贝打包好的 Spring Boot 可执行 JAR
+COPY auction-server/target/auction-server-0.1.0-SNAPSHOT.jar /app/app.jar
+
+EXPOSE 8080
+
+# 限制堆内存，适合 Linux 虚拟机多容器共存运行
+ENTRYPOINT ["java", "-Xms256m", "-Xmx512m", "-Duser.timezone=Asia/Shanghai", "-jar", "/app/app.jar"]
